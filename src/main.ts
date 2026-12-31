@@ -276,7 +276,7 @@ async function turnCamera(): Promise<void> {
  * on an iPhone it stayed on for seconds after it was told to go out.
  */
 function signal(all: boolean): void {
-  flash(element('flash'), all);
+  flash(element('flash'), all ? 'all' : 'one');
   if (record) record.vibration = vibrate(all);
 }
 

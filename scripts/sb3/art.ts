@@ -118,10 +118,19 @@ export function facing(
   );
 }
 
+/** Nothing to see, whatever the size of the sprite. */
+export const empty = svg(2, 2, '');
+
 /** Lights up when the camera sees the other code. */
-export const frame = full(
-  `<rect x="9" y="9" width="${STAGE.width - 18}" height="${STAGE.height - 18}" fill="none" stroke="#22c55e" stroke-width="18"/>`,
-);
+export const EDGE = 9;
+export const EDGE_COLOURS = { gray: '#94a3b8', green: '#22c55e' } as const;
+/** One side of the frame, as long as the largest stage. What is too long lies outside. */
+export const edge = (width: number, height: number, colour: string): string =>
+  svg(
+    width,
+    height,
+    `<rect width="${width}" height="${height}" fill="${colour}"/>`,
+  );
 
 export function failed(language: Language): string {
   const { page, failedHelp } = words[language];

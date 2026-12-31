@@ -98,6 +98,8 @@
       #code {
         pointer-events: none;
         position: absolute;
+        /* Above the edge that lights up. A camera needs the white margin to read the code. */
+        z-index: 2;
       }
       #code svg {
         display: block;
@@ -336,7 +338,7 @@
         background: #b91c1c;
       }
       #flash {
-        border: 1.25rem solid #22c55e;
+        border: 0.625rem solid #22c55e;
         inset: 0;
         opacity: 0;
         pointer-events: none;

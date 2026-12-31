@@ -4,6 +4,8 @@ const ALL = [120, 60, 120, 60, 120, 60, 240];
 /** While the other code is in view, and when it no longer is. */
 const BEAT = 35;
 const GONE = [70, 110, 70];
+/** Something of the other device was read, but nothing that was still missing. */
+const SEEN = '#94a3b8';
 const FLASH_ONE_MS = 150;
 const FLASH_ALL_MS = 300;
 
@@ -30,9 +32,10 @@ export function vibrateSight(
 }
 
 /** Lights the edge of the screen, which works on every device. Codes arrive slowly enough not to flicker. */
-export function flash(frame: HTMLElement, all: boolean): void {
+export function flash(frame: HTMLElement, what: 'seen' | 'one' | 'all'): void {
+  frame.style.borderColor = what === 'seen' ? SEEN : '';
   frame.animate([{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0 }], {
-    duration: all ? FLASH_ALL_MS : FLASH_ONE_MS,
+    duration: what === 'all' ? FLASH_ALL_MS : FLASH_ONE_MS,
   });
 }
 
