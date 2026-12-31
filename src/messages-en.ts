@@ -134,6 +134,7 @@ export const en: Messages = {
     'This device can read the other. Turn it so that the other camera sees this screen.',
   alignHelp:
     'Turn the devices so that the other QR code fits the dotted frame. If not, move or shrink the code on the other screen.',
+  seeEachOther: 'The devices can read each other. Keep them still.',
   exchanging: 'Connecting by itself. Please keep the devices still.',
   sceneYou: 'You',
   sceneOther: 'Other',
@@ -176,8 +177,6 @@ export const en: Messages = {
   codeOf: (index: number, count: number): string => `Code ${index} of ${count}`,
   readSoFar: (read: number, count: number): string =>
     `Read ${read} of ${count}. Keep the camera on the codes.`,
-  startsIn: (seconds: number): string =>
-    `The devices can read each other. Press "Connect", or the blue button on the other one, or wait: it starts in ${seconds} s.`,
   errTimeout: (seconds: number): string =>
     `Still not connected after ${seconds} seconds.`,
   sceneLabel: (you: string, other: string): string =>

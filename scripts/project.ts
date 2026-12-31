@@ -53,6 +53,7 @@ import {
   type Script,
 } from './sb3/blocks.ts';
 import { ROUND_SECONDS } from '../src/shepard.ts';
+import { GONE_MS, START_MS } from '../src/sight.ts';
 import { shepard, wav, type Tone } from './sb3/sounds.ts';
 import { LANGUAGES, words, type Language } from './sb3/words.ts';
 
@@ -68,10 +69,8 @@ export const READER_ADDRESS =
 export const FACE_ADDRESS =
   'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/plus/face/';
 /** Seconds without the other code after which it is out of sight, and after which connecting is given up. */
-const GONE = 0.8;
+const GONE = GONE_MS / 1000;
 const LOST = 6;
-/** Seconds of seeing each other after which the devices start by themselves. */
-const TOGETHER = 5;
 
 const PAIRING = 'kubohiroyawebrtcqrcodepairing';
 const WEBRTC = 'kubohiroyawebrtc';
@@ -400,7 +399,11 @@ function stageScripts(): Script[] {
       blocks: [
         when('読み取りを見守る'),
         set('読み取り', 0),
-        block('data_showvariable', {}, { VARIABLE: '読み取り' }),
+        // Face to face, it would hide a corner of the code that the other device reads.
+        given(
+          isScreen('3', 'A'),
+          block('data_showvariable', {}, { VARIABLE: '読み取り' }),
+        ),
         until(
           x`not (${isScreen('3', 'A', 'つなぐ')})`,
           given(
@@ -824,6 +827,10 @@ function watchScripts(): Script[] {
                     set('両方の時刻', timer),
                   ),
                   given(
+                    x`${timer} - 両方の時刻 > ${START_MS / 1000}`,
+                    set('用意', 1),
+                  ),
+                  given(
                     x`読めた状態 = 2 or 読めた状態 = 3 and 用意 = 1`,
                     ...openScreen('つなぐ'),
                   ),
@@ -876,7 +883,7 @@ function watchScripts(): Script[] {
       ],
     },
     {
-      note: '相手のQRコードが見えなくなったら、2回続けて振動して、あとは黙ります。互いに5秒読めていたら、つなぎ始めます。',
+      note: '相手のQRコードが見えなくなったら、2回続けて振動して、あとは黙ります。',
       blocks: [
         when('見張る'),
         go(0, 0),
@@ -889,10 +896,6 @@ function watchScripts(): Script[] {
             set('用意', 0),
             set('次の合図', 0),
             buzz('0.07, 0.11, 0.07'),
-          ),
-          given(
-            x`${isScreen('合わせる')} and 見られている = 1 and ${timer} - 両方の時刻 > ${TOGETHER}`,
-            set('用意', 1),
           ),
           given(
             x`${isScreen('つなぐ')} and 見える = 0 and ${timer} - 見えた時刻 > ${LOST} and not ${isPaired}`,
@@ -909,11 +912,7 @@ function watchScripts(): Script[] {
                   either(
                     x`用意 = 1`,
                     [costume(x`言語 & '-用意'`)],
-                    [
-                      costume(
-                        x`言語 & '-あと' & ceiling(${TOGETHER} - (${timer} - 両方の時刻))`,
-                      ),
-                    ],
+                    [costume(x`言語 & '-互い'`)],
                   ),
                 ],
               ),
@@ -927,7 +926,10 @@ function watchScripts(): Script[] {
     {
       blocks: [when('画面が変わった'), given(x`not (${facingScreens})`, hide)],
     },
-    { blocks: answerTo.script },
+    {
+      blocks: answerTo.script,
+      note: '互いに1秒読めていたら、つなぎ始めます。読めた瞬間にだけ調べるので、ちらっと見えただけでは始まりません。',
+    },
     { blocks: seen.script },
     { blocks: understand.script },
     { blocks: six.script },
@@ -1632,7 +1634,7 @@ export function createProject({ first }: Variant): Built {
       'ようす',
       watchScripts(),
       inBoth((language) => {
-        const { page, faceAlign, faceTurn, faceSoon, faceReady, faceJoining } =
+        const { page, faceAlign, faceTurn, faceBoth, faceReady, faceJoining } =
           words[language];
         const facing = (
           sees: boolean,
@@ -1643,14 +1645,7 @@ export function createProject({ first }: Variant): Built {
         return [
           ['見える0', facing(false, false, faceAlign)],
           ['見える1', facing(true, false, faceTurn)],
-          ...Array.from(
-            { length: TOGETHER },
-            (_, index) =>
-              [
-                `あと${index + 1}`,
-                facing(true, true, faceSoon(index + 1)),
-              ] as const,
-          ),
+          ['互い', facing(true, true, faceBoth)],
           ['用意', facing(true, true, faceReady)],
           ['つなぐ', facing(true, true, faceJoining, page.faceDone)],
         ];

@@ -28,10 +28,7 @@ export const words = {
       'この画面が相手のカメラに映るように、',
       '向きを合わせてください。',
     ],
-    faceSoon: (seconds: number) => [
-      `そのまま動かさずに、あと${seconds}秒でつながります。`,
-      'ボタンを押すと、すぐに始まります。',
-    ],
+    faceBoth: ['互いに読めました。', 'そのまま動かさないでください。'],
     faceReady: ['始めます。そのまま動かさないでください。'],
     faceJoining: [
       '自動でつないでいます。',
@@ -64,10 +61,7 @@ export const words = {
       'Turn this device so that the other',
       'camera sees this screen.',
     ],
-    faceSoon: (seconds: number) => [
-      `Keep still. The devices connect in ${seconds} s.`,
-      'Press the button to start at once.',
-    ],
+    faceBoth: ['The devices can read each other.', 'Keep them still.'],
     faceReady: ['Starting. Please keep the devices still.'],
     faceJoining: ['Connecting by itself.', 'Please keep the devices still.'],
     first: 'Back to the first screen',

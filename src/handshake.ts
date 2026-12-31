@@ -12,6 +12,7 @@ import {
   type FaceStatus,
 } from './face-status.js';
 import type { Role } from './record.js';
+import { START_MS } from './sight.js';
 
 /** A code stays this long unless the other device says earlier that it has it. */
 const TURN_MS = 700;
@@ -19,8 +20,6 @@ const TURN_MS = 700;
 const LOST_MS = 3000;
 /** The same while the user is still placing the devices, where the screen has to tell what is true now. */
 const BLINK_MS = 1200;
-/** Devices that see each other for this long start, or go on, without being told to. */
-const START_MS = 5000;
 
 /**
  * `aligning`: looking for each other. `exchanging`: both see each other, and one of them asked to start.
@@ -100,11 +99,6 @@ export class FaceHandshake {
     return this.id > this.peer ? 'show' : 'read';
   }
 
-  /** How long until this device asks to start by itself, while both see each other. */
-  public get remainingMs(): number {
-    return Math.max(0, START_MS - (this.now() - this.since));
-  }
-
   /** The user need not wait. One of the two devices is enough. */
   public request(): void {
     if (this.stopped || !this.placing || !this.isSeen || this.ready) return;
@@ -122,7 +116,6 @@ export class FaceHandshake {
     if (this.stopped) return;
     if (this.placing) {
       if (this.sees && this.now() - this.seenAt > BLINK_MS) this.forget();
-      else this.settle();
       return;
     }
     if (this.phase === 'exchanging' && this.now() - this.seenAt > LOST_MS)
@@ -228,12 +221,9 @@ export class FaceHandshake {
     this.sees = true;
     this.isSeen = isSeen;
     if (changed) this.options.onChange();
-    this.settle();
+    // Only while looking: a glance is not made longer by the time it takes to notice that it is over.
+    if (isSeen && this.now() - this.since >= START_MS) this.request();
     this.display();
-  }
-
-  private settle(): void {
-    if (this.isSeen && this.remainingMs === 0) this.request();
   }
 
   /** Out of sight while being placed. Another device may be meant now, unless they had started. */
