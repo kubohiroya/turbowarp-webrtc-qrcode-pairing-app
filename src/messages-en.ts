@@ -34,6 +34,8 @@ export const en: Messages = {
   faceStart: 'Open this mode on both devices',
   openElsewhere: 'Open this page on another device',
   pageAddressCode: 'QR code with the address of this page',
+  license: 'MPL-2.0 License',
+  repository: 'Repository on GitHub',
   switchRoles: 'Switch roles',
   opensA: '(opens screen A)',
   opens2: '(opens screen ②)',

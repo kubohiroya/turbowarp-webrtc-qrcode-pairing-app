@@ -29,6 +29,8 @@ export const ja = {
   faceStart: '2台とも、このモードを開いて始める',
   openElsewhere: 'このページを他のデバイスで開く',
   pageAddressCode: 'このページのアドレスのQRコード',
+  license: 'MPL-2.0 ライセンス',
+  repository: 'GitHubのリポジトリ',
   switchRoles: '役割を交代',
   opensA: '（画面Aを開く）',
   opens2: '（画面②を開く）',
