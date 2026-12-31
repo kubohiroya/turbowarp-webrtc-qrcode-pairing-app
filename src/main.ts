@@ -17,7 +17,7 @@ import {
   type CameraChoice,
   type OpenedCamera,
 } from './scanner.js';
-import { scene } from './scene.js';
+import { scene, type Device } from './scene.js';
 import { copySheet, drawSheet } from './sheet.js';
 import { countCandidates } from './signal.js';
 import { Together } from './together.js';
@@ -48,6 +48,16 @@ const SIGNS: Readonly<Record<Screen, string>> = {
   A: 'A',
   B: 'B',
   C: 'C',
+};
+/** Who looks at the screen, and who shows the code there. */
+const PICTURES: Readonly<
+  Partial<Record<Screen, readonly [you: Device, showing: Device]>>
+> = {
+  1: [1, 1],
+  2: [1, 1],
+  3: [1, 2],
+  A: [2, 1],
+  B: [2, 2],
 };
 const CODE_INTERVAL_MS = 700;
 /** How long the word that all is read stays before the next screen. */
@@ -118,8 +128,8 @@ function setScreen(screen: Screen): void {
   document.body.dataset['screen'] = screen;
   element('screen-name').textContent = messages.screenName(SIGNS[screen]);
   element('title').textContent = TITLES[screen];
-  if (screen === '1' || screen === '3')
-    element('scene').innerHTML = scene(screen === '1' ? 'you' : 'they');
+  const picture = PICTURES[screen];
+  element('scene').innerHTML = picture ? scene(...picture) : '';
   const to = previous(screen);
   const label = to ? messages.backToScreen(SIGNS[to]) : messages.backToModes;
   back.title = label;

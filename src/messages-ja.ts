@@ -160,7 +160,6 @@ export const ja = {
     `${seconds} 秒待ってもつながりませんでした。`,
   sceneLabel: (you: string, other: string): string =>
     `あなたが${you}、相手が${other}`,
-  sceneCaption: (name: string, action: string): string => `${name}：${action}`,
   delayOf: (milliseconds: string): string =>
     `相手まで約 ${milliseconds} ミリ秒`,
   record: {

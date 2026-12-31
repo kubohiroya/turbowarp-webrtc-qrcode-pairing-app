@@ -166,7 +166,6 @@ export const en: Messages = {
     `Still not connected after ${seconds} seconds.`,
   sceneLabel: (you: string, other: string): string =>
     `You: ${you}. Other device: ${other}.`,
-  sceneCaption: (name: string, action: string): string => `${name}: ${action}`,
   delayOf: (milliseconds: string): string =>
     `about ${milliseconds} ms to the other device`,
   record: {
