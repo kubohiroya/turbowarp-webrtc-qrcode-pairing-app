@@ -15,9 +15,17 @@ export const FACE_ADDRESS = `${ROOT}plus/face/`;
 
 /**
  * A device that sees another one shows this, its own number, the number of the other one, and how far it is:
- * 1 sees the other, 2 wants to start, 3 has started.
+ * 1 sees the other, 2 wants to start, 3 has started. After the 3 comes, as soon as a code of
+ * the connection was read, which of them were (see `MARKS_EACH`). The other one then shows only what is missing.
  */
 export const FACING = 'TWAH';
+
+/**
+ * Which codes were read, a bit for each, 1 if it was. Every character of ASCII, control characters
+ * included, holds seven: the first code is the highest bit of the first one, and the last one is filled
+ * up with 0. So one character does for up to 7 codes, two for 14, and three for the 16 a message can have.
+ */
+export const MARKS_EACH = 7;
 
 /** What the devices call themselves in the pairing codes: the one that shows its codes first, and the other. */
 export const PEERS = { show: 'one', read: 'two' } as const;
@@ -31,8 +39,16 @@ export const CHIME = 'chime';
 /** The chord does not wait longer than this for the other device. */
 export const CHORD_PATIENCE_MS = 3000;
 
-/** Each of the codes of a connection stays this long. */
+/**
+ * Each of the codes of a connection stays this long. Face to face, the next one comes as soon as
+ * the other device tells that it has read this one.
+ */
 export const TURN_MS = 350;
+/**
+ * Face to face, without news of another code read for this long, all codes go round again. What the
+ * other device told may have been about an earlier message, or it may have dropped what it read.
+ */
+export const STALL_MS = 3000;
 /**
  * Without a readable code for this long, connecting is given up, and both look for each other again.
  * Until then nothing that was read is dropped. A device that has read everything does not give up

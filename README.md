@@ -21,6 +21,8 @@ No app and no account needed. Both devices have to be on a network that lets dev
 
 The connection lives in this page only. It cannot be handed over to another app or SB3 project.
 
+In the face-to-face mode, each device tells the other, in its own code, which codes of the connection it has read. The other one shows only those that are missing, and goes on to the next as soon as one was read.
+
 In the face-to-face mode, the edge of the screen lights up green and the device vibrates briefly every half second while it can read the other code. Meanwhile it plays a tone that seems to rise for ever (Shepard's tone). Once the code is out of sight, it vibrates twice and keeps still. Only some browsers on Android can vibrate; on an iPhone or iPad there are only the green edge and the tone.
 
 ## How it works
@@ -56,7 +58,7 @@ The same game as SB3 projects made of Scratch blocks. The [top page](https://kub
 - `air-hockey.sb3` and `air-hockey-reader.sb3` begin with the rear cameras, `air-hockey-face.sb3` with the front cameras, face to face. They differ only in the variable `最初の画面` (first screen).
 - `scripts/project.ts` is the source of the blocks. `scripts/sb3/` holds the way blocks are written, the pictures, the sounds and the texts. `pnpm build:sb3` makes the projects in `public/downloads/`; nothing generated is tracked.
 - Sizes and speeds come from `src/hockey.ts`. The motion itself is written again in blocks, so a change has to be made in both.
-- The TurboWarp Plus extensions are embedded as published. Vibration, Temporary Variables, Window Controls and Runtime Options, from the official TurboWarp gallery, are loaded from `extensions.turbowarp.org` when a project opens.
+- The TurboWarp Plus extensions are embedded as published. Vibration, Temporary Variables, Window Controls, Runtime Options and Text, from the official TurboWarp gallery, are loaded from `extensions.turbowarp.org` when a project opens.
 - Face to face, the stage takes the shape of the browser window, and the code is centred at the top. On a screen larger than a phone it begins about as wide as a phone (an estimate of 65 mm), so that the two can stay close enough to read each other. The + and − buttons change its size, and dragging moves it. There is no camera picture, unlike on the page.
 
 ## Origin
