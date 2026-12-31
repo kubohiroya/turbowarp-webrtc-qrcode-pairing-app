@@ -15,6 +15,7 @@ describe('what travels between two devices', () => {
     { g: 'pass', puck },
     { g: 'goal', against: 3 },
     { g: 'bye' },
+    { g: 'ready' },
     { g: 'chime' },
   ])('carries $g both ways', (message) =>
     expect(fromWords(toWords(message))).toEqual(message),
