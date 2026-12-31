@@ -6,6 +6,8 @@ import {
   type Panel,
   type Point,
   type Square,
+  PHONE_BELOW,
+  PHONE_WIDTH,
 } from './code-place.js';
 import { Chime, connectedNotes, readingNotes } from './chime.js';
 import { drawProgress, flash, vibrate, vibrateSight } from './feedback.js';
@@ -71,6 +73,12 @@ let attemptsMade = 0;
 let tooSmall = false;
 /** Kept from one attempt to the next, as the two devices stay the same. */
 let size = SIZE.most;
+/**
+ * The side of the code in pixels on a screen larger than a phone, until the user chooses a size: about as wide as
+ * a phone, which neither overfills the camera of a phone close to it nor is hard to aim at. Otherwise 0.
+ */
+let phoneSide =
+  Math.min(screen.width, screen.height) < PHONE_BELOW ? 0 : PHONE_WIDTH;
 /** Where the code stands in the room it has left: 0 is the left or upper edge, 1 the other one. */
 let place: Point = { x: 0.5, y: 0 };
 /** The code as it is on the screen, and the fingers on it now and when their number last changed. */
@@ -113,7 +121,10 @@ function measure(): Panel {
 function placeCode(): void {
   const room = measure();
   if (!room.width || !room.height) return;
-  const side = (largestSide(room) * size) / 100;
+  const largest = largestSide(room);
+  // In pixels, so that it stays the same while the room for it changes.
+  if (phoneSide && largest) showSize((phoneSide / largest) * 100);
+  const side = (largest * size) / 100;
   square = keepInside(
     {
       x: place.x * (room.width - side),
@@ -130,13 +141,18 @@ function placeCode(): void {
   });
 }
 
-function setSize(percent: number): void {
+function showSize(percent: number): void {
   size = Math.min(SIZE.most, Math.max(SIZE.least, percent));
   const shown = Math.round(size);
   element('percent').textContent = `${shown}%`;
   element<HTMLButtonElement>('smaller').disabled = size === SIZE.least;
   element<HTMLButtonElement>('larger').disabled = size === SIZE.most;
   if (record) record.codeSize = shown;
+}
+
+function setSize(percent: number): void {
+  phoneSide = 0;
+  showSize(percent);
   placeCode();
 }
 
@@ -158,7 +174,9 @@ function moveTo(wanted: Square): void {
     x: share(x, room.width - side, place.x),
     y: share(y, room.height - side, place.y),
   };
-  setSize((side / most) * 100);
+  // Moving it is not a wish for another size.
+  if (Math.abs(side - square.side) < 0.5) placeCode();
+  else setSize((side / most) * 100);
 }
 
 const sides = (): { least: number; most: number } => {

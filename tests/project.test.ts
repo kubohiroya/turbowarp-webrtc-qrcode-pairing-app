@@ -110,6 +110,29 @@ describe('air hockey made of blocks', () => {
     }
   });
 
+  it('computes a whole picture of the game before it is shown', () => {
+    const blocks = targetsOf('1').flatMap((target) =>
+      Object.values(target.blocks).map((block) => ({
+        block,
+        all: target.blocks,
+      })),
+    );
+    const steps = blocks.filter(
+      ({ block }) =>
+        block.opcode === 'procedures_call' &&
+        JSON.stringify(block).includes('240分の1秒進める'),
+    );
+    expect(steps).toHaveLength(1);
+    // Outside of a block that runs at once, each turn of the loop would wait for the next picture.
+    for (const { block, all } of steps) {
+      let top = block;
+      while (top.parent) top = all[top.parent] ?? { ...top, parent: null };
+      expect(top.opcode).toBe('procedures_definition');
+      const prototype = all[top.inputs['custom_block']?.[1] as string];
+      expect(prototype).toHaveProperty('mutation.warp', 'true');
+    }
+  });
+
   it('moves in step with the display', () => {
     const { targets } = createProject({ first: '1' }).project as {
       targets: { comments: Record<string, { text: string }> }[];
@@ -211,6 +234,17 @@ describe('air hockey made of blocks', () => {
     );
     expect(opcodes).toContain(
       'kubohiroyacamerasource_startRequestedSharedCamera',
+    );
+  });
+
+  it('follows the silent mode of the device before anything can be heard', () => {
+    const blocks = targetsOf('1')[0]?.blocks ?? {};
+    const quiet = Object.values(blocks).filter(
+      ({ opcode }) => opcode === 'kubohiroyacamerasource_followSilentSwitch',
+    );
+    expect(quiet).toHaveLength(1);
+    expect(blocks[quiet[0]?.parent ?? '']?.opcode).toBe(
+      'event_whenflagclicked',
     );
   });
 

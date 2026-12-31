@@ -10,7 +10,7 @@
 
 ## 遊び方
 
-1. 2台で[トップページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)を開き、4つの入り口（2つのつなぎ方×ウェブページ版・TurboWarp Plus版）から1つを選びます。2台とも、同じ入り口のものを使います。
+1. 2台で[トップページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)を開き、2つのモード（つなぎ方）から1つを選んで、「JS版で実行」（ウェブページ）か「SB3版で実行」（TurboWarp Plusの作品）を押します。2台とも、同じモードの同じ版を使います。
    - **[背面カメラ併用モード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/rear/)**：スマートフォンやタブレットを手に持って使うとき。1台がQRコードを見せ、もう1台が撮影し、役割を入れ替えてもう一度行います。
    - **[前面カメラ向かい合わせモード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/face/)**：ノートPCや、立てたタブレットを机に置いて使うとき。画面どうしを向かい合わせると、自動で進みます。
 2. つながったら、2台の上の辺どうしを合わせて置き、どちらかで「はじめる」を押します。
@@ -20,6 +20,10 @@
 アプリやアカウントは要りません。端末どうしの通信を許しているネットワークに、2台ともつないでください。来客用や学校のWi-Fiでは、端末どうしの通信が禁止されていることがあります。
 
 ここでつないだ接続は、このページの中だけで使えます。別のアプリやSB3作品には引き継げません。
+
+向かい合わせモードのQRコードは、スマートフォンより大きい画面では、近づけたまま互いに読めるように、スマートフォンの幅とほぼ同じ大きさ（目安で約65mm）で始まります。大きさと位置は変えられます。
+
+向かい合わせモードでは、接続用のQRコードのうちどれを読み終えたかを、自分のQRコードで相手に伝えます。相手は、まだ読まれていないものだけを見せ、読まれるとすぐ次に替えます。
 
 向かい合わせモードでは、相手のQRコードを読めている間、画面の枠が灰色に光り、0.5秒ごとに短く1回振動し、上がり続けるように聞こえる音（シェパード・トーン、無限音階）が鳴ります。外れると2回続けて振動し、音も止まります。接続に必要なQRコードを新しく読めたときは、枠が緑に光ります。振動するのはAndroidの一部のブラウザーだけで、iPhoneとiPadでは枠と音だけになります。
 
@@ -41,7 +45,7 @@ pnpm check
 pnpm dev
 ```
 
-- `index.html`：4つの入り口を並べたトップページ。`rear/`、`face/`：ウェブページ版の2つのつなぎ方。`plus/a/`、`plus/face/`：TurboWarp Plus版の作品が表示するQRコードの飛び先で、作品を開くだけのもの。配布済みの作品にも入っているので、アドレスを変えません。
+- `index.html`：2つのモードを並べたトップページ。`rear/`、`face/`：ウェブページ版の2つのつなぎ方。`plus/a/`、`plus/face/`：TurboWarp Plus版の作品が表示するQRコードの飛び先で、作品を開くだけのもの。配布済みの作品にも入っているので、アドレスを変えません。
 - `src/hockey.ts`：エアホッケーの計算。`src/hockey-view.ts`：描画・操作・音。`src/together.ts`：接続とのつなぎ。
 - `src/peer.ts`、`src/handshake.ts`、`src/collect.ts`など：接続とQRコードの読み取り。
 - `src/messages-ja.ts`、`src/messages-en.ts`：日本語と英語の文言。ブラウザーの言語で切り替わります。
@@ -51,12 +55,12 @@ pnpm dev
 
 ## TurboWarp Plus版
 
-同じ遊びを、Scratchと同じブロックで組んだSB3作品です。[トップページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)から、遊ぶ、TurboWarp Plus Editorでブロックを見る、ダウンロードする、のどれかを選べます。
+同じ遊びを、Scratchと同じブロックで組んだSB3作品です。[トップページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)から、実行のほか、⚙️のメニューでTurboWarp Plus Editorでの編集とダウンロードを選べます。
 
 - `air-hockey.sb3`と`air-hockey-reader.sb3`は背面カメラ、`air-hockey-face.sb3`は前面カメラの向かい合わせで始まります。違いは変数「最初の画面」だけです。
 - `scripts/project.ts`がブロックの正本です。`scripts/sb3/`に、ブロックの書き方、絵、音、文言があります。`pnpm build:sb3`が`public/downloads/`に作品を作ります（どちらの生成物もGitには入れません）。
 - 大きさや速さなどの数値は`src/hockey.ts`と共用します。動きの計算はブロックで書き直しているので、変えるときは両方を直します。
-- TurboWarp Plusの機能拡張は、公開版を変えずに作品へ埋め込みます。TurboWarp公式ギャラリーの「振動」「一時変数」「Window Controls」「Runtime Options」は、開くときに`extensions.turbowarp.org`から読み込みます。
+- TurboWarp Plusの機能拡張は、公開版を変えずに作品へ埋め込みます。TurboWarp公式ギャラリーの「振動」「一時変数」「Window Controls」「Runtime Options」「Text」は、開くときに`extensions.turbowarp.org`から読み込みます。
 - 向かい合わせでは、ステージをブラウザーの画面の形に広げ、QRコードを左右の中央に、上端に揃えて見せます。スマートフォンより大きい画面では、近づけたまま互いに読めるように、スマートフォンの幅とほぼ同じ大きさ（目安で約65mm）で始めます。大きさは「＋」「−」のボタンで変えられ、位置はドラッグで動かせます。ページ版にあるカメラの映像はありません。
 
 ## 抽出元
