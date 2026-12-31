@@ -16,20 +16,16 @@ export const FACE_ADDRESS = `${ROOT}plus/face/`;
 /**
  * A device that sees another one shows this, its own number, the number of the other one, and how far it is:
  * 1 sees the other, 2 wants to start, 3 has started. After the 3 comes, as soon as a code of
- * the connection was read, which of them were (see `MARKS`). The other one then shows only what is missing.
+ * the connection was read, which of them were (see `MARKS_EACH`). The other one then shows only what is missing.
  */
 export const FACING = 'TWAH';
 
 /**
- * Which codes were read, a bit for each, 1 if it was. The first code is the highest bit of the first
- * character, every character holds six, and the last one is filled up with 0. The 64 characters are
- * those of ASCII from ! for 000000 to ` for 111111. There are no small letters among them, as the
- * blocks do not tell them from capitals.
+ * Which codes were read, a bit for each, 1 if it was. Every character of ASCII, control characters
+ * included, holds seven: the first code is the highest bit of the first one, and the last one is filled
+ * up with 0. So one character does for up to 7 codes, two for 14, and three for the 16 a message can have.
  */
-export const MARKS = String.fromCharCode(
-  ...Array.from({ length: 64 }, (_, value) => 33 + value),
-);
-export const MARKS_EACH = 6;
+export const MARKS_EACH = 7;
 
 /** What the devices call themselves in the pairing codes: the one that shows its codes first, and the other. */
 export const PEERS = { show: 'one', read: 'two' } as const;

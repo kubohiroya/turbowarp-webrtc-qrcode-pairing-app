@@ -61,7 +61,6 @@ import {
   FACING,
   GAME,
   GIVE_UP_MS,
-  MARKS,
   MARKS_EACH,
   LOST_MS,
   PAGE_FACE_ADDRESS,
@@ -94,6 +93,10 @@ const VIBRATION = 'pwldevvibration';
 const TEMPORARY = 'lmsTempVars2';
 const WINDOW = 'cubesterWindowControls';
 const RUNTIME = 'runtimeoptions';
+const TEXT = 'strings';
+/** What the ZXing blocks write for the control characters from 0 on, in < and >, and for 127. */
+const CONTROLS =
+  'NUL SOH STX ETX EOT ENQ ACK BEL BS HT LF VT FF CR SO SI DLE DC1 DC2 DC3 DC4 NAK SYN ETB CAN EM SUB ESC FS GS RS US DEL';
 
 /** Face to face, the stage takes the shape of the window: this high, and at most this wide. */
 const TALL = 720;
@@ -163,10 +166,14 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   読めた宛先: 0,
   読めた状態: 0,
   読めた印: '',
-  // Which codes were read, six to a character: by this device, and by the other one. Then the same with a 1 or a 0 for each.
+  // Which codes were read, seven to a character: by this device, and by the other one. Then the same with a 1 or a 0 for each.
   読んだ印: '',
   相手が読んだ印: '',
   相手が読んだ番号: '',
+  値: 0,
+  名前: '',
+  名前の番号: 0,
+  長さ: 0,
   印の時刻: 0,
   見せる番号: 0,
   見せた番号: 0,
@@ -266,6 +273,9 @@ const isScreen = (...names: string[]): Input =>
     .reduce((one, other) => x`${one} or ${other}`);
 
 const facingScreens = isScreen('合わせる', 'つなぐ');
+/** `=` does not tell capitals from small letters. */
+const identical = (one: Input, other: Input): Input =>
+  condition(`${TEXT}_identical`, { OPERAND1: one, OPERAND2: other });
 /** Moves a sprite along with the texts while the stage has the shape of the window. */
 const alongTexts = (toX: Input, toY: Input): Script => ({
   blocks: [when('並べる'), given(facingScreens, go(toX, toY))],
@@ -794,7 +804,7 @@ const markRead = define(
         ),
         set(
           '読んだ印',
-          x`読んだ印 & ${block('operator_letter_of', { LETTER: x`語 + 1`, STRING: MARKS })}`,
+          x`読んだ印 & ${block(`${TEXT}_unicodefrom`, { NUM: x`語` })}`,
         ),
       ),
     ),
@@ -1062,7 +1072,7 @@ const statusScripts: Script[] = [
               ],
             ),
             given(
-              x`not (語 = 見せている)`,
+              x`not ${identical(x`語`, x`見せている`)}`,
               set('見せている', x`語`),
               block(`${DISPLAY}_showQrCodeWithin`, {
                 TEXT: x`見せている`,
@@ -1086,7 +1096,7 @@ const statusScripts: Script[] = [
   ...statusPlace.scripts,
   {
     blocks: markRead.script,
-    note: '受け取った番号を1、まだの番号を0として、6つずつ、ASCIIの「!」から「`」までの1文字にまとめます。相手は、0の番号だけを見せます。',
+    note: '受け取った番号を1、まだの番号を0として、7つずつASCIIの1文字にまとめます。相手は、0の番号だけを見せます。',
   },
 ];
 
@@ -1177,26 +1187,53 @@ function watchScripts(): Script[] {
     ],
     true,
   );
-  const letterOf = (number: Input, text: Input): Input =>
-    block('operator_letter_of', { LETTER: number, STRING: text });
+  const lengthOf = (text: Input): Input =>
+    block('operator_length', { STRING: text });
   const spread = define(
     '相手の印を番号ごとに分ける',
     [],
     [
       set('相手が読んだ番号', ''),
       set('番号', 1),
-      repeat(
-        block('operator_length', { STRING: x`相手が読んだ印` }),
-        set('語', 0),
-        until(
-          x`語 > ${MARKS.length - 1} or ${letterOf(x`語 + 1`, MARKS)} = ${letterOf(x`番号`, x`相手が読んだ印`)}`,
-          change('語', 1),
-        ),
+      until(
+        x`番号 > ${lengthOf(x`相手が読んだ印`)}`,
         set(
-          '相手が読んだ番号',
-          x`相手が読んだ番号 & (floor(語 / 32) % 2) & (floor(語 / 16) % 2) & (floor(語 / 8) % 2) & (floor(語 / 4) % 2) & (floor(語 / 2) % 2) & (語 % 2)`,
+          '語',
+          block('operator_letter_of', {
+            LETTER: x`番号`,
+            STRING: x`相手が読んだ印`,
+          }),
         ),
-        change('番号', 1),
+        set('値', block(`${TEXT}_unicodeof`, { STRING: x`語` })),
+        set('長さ', 1),
+        given(
+          x`語 = '<'`,
+          set('名前の番号', 1),
+          repeat(
+            CONTROLS.split(' ').length,
+            set(
+              '名前',
+              x`'<' & ${block(`${TEXT}_split`, { ITEM: x`名前の番号`, STRING: CONTROLS, SPLIT: ' ' })} & '>'`,
+            ),
+            given(
+              x`${block(`${TEXT}_letters_of`, { LETTER1: x`番号`, LETTER2: x`番号 + ${lengthOf(x`名前`)} - 1`, STRING: x`相手が読んだ印` })} = 名前`,
+              set('値', x`名前の番号 - 1`),
+              set('長さ', lengthOf(x`名前`)),
+            ),
+            change('名前の番号', 1),
+          ),
+          given(x`値 = 32`, set('値', 127)),
+        ),
+        set('名前の番号', 64),
+        repeat(
+          MARKS_EACH,
+          set(
+            '相手が読んだ番号',
+            x`相手が読んだ番号 & (floor(値 / 名前の番号) % 2)`,
+          ),
+          set('名前の番号', x`名前の番号 / 2`),
+        ),
+        change('番号', x`長さ`),
       ),
     ],
     true,
@@ -1247,8 +1284,7 @@ function watchScripts(): Script[] {
                 ...openScreen('合わせる'),
               ),
               given(
-                x`読めた状態 = 3 and 読めた宛先 = 自分の番号 and not ('印' & 読めた印 = '印' & 相手が読んだ印)`,
-                // The word in front keeps 1E2 and 100 apart, which are equal as numbers.
+                x`読めた状態 = 3 and 読めた宛先 = 自分の番号 and not ${identical(x`読めた印`, x`相手が読んだ印`)}`,
                 set('相手が読んだ印', x`読めた印`),
                 spread.call(),
                 set('印の時刻', timer),
@@ -1353,7 +1389,7 @@ function watchScripts(): Script[] {
     },
     {
       blocks: spread.script,
-      note: 'ASCIIの「!」から「`」までの1文字を、6つの番号の1（読んだ）と0（まだ）に戻します。',
+      note: 'ASCIIの1文字を、7つの番号の1（読んだ）と0（まだ）に戻します。制御文字は、読み取りのブロックが <NUL> のような名前に替えているので、名前から元の値を調べます。',
     },
     { blocks: seen.script },
     { blocks: understand.script },
@@ -2195,6 +2231,7 @@ export function createProject({ first }: Variant): Built {
         VIBRATION,
         WINDOW,
         RUNTIME,
+        TEXT,
         WEBRTC,
         CAMERA,
         ZXING,

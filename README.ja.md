@@ -58,7 +58,7 @@ pnpm dev
 - `air-hockey.sb3`と`air-hockey-reader.sb3`は背面カメラ、`air-hockey-face.sb3`は前面カメラの向かい合わせで始まります。違いは変数「最初の画面」だけです。
 - `scripts/project.ts`がブロックの正本です。`scripts/sb3/`に、ブロックの書き方、絵、音、文言があります。`pnpm build:sb3`が`public/downloads/`に作品を作ります（どちらの生成物もGitには入れません）。
 - 大きさや速さなどの数値は`src/hockey.ts`と共用します。動きの計算はブロックで書き直しているので、変えるときは両方を直します。
-- TurboWarp Plusの機能拡張は、公開版を変えずに作品へ埋め込みます。TurboWarp公式ギャラリーの「振動」「一時変数」「Window Controls」「Runtime Options」は、開くときに`extensions.turbowarp.org`から読み込みます。
+- TurboWarp Plusの機能拡張は、公開版を変えずに作品へ埋め込みます。TurboWarp公式ギャラリーの「振動」「一時変数」「Window Controls」「Runtime Options」「Text」は、開くときに`extensions.turbowarp.org`から読み込みます。
 - 向かい合わせでは、ステージをブラウザーの画面の形に広げ、QRコードを左右の中央に、上端に揃えて見せます。スマートフォンより大きい画面では、近づけたまま互いに読めるように、スマートフォンの幅とほぼ同じ大きさ（目安で約65mm）で始めます。大きさは「＋」「−」のボタンで変えられ、位置はドラッグで動かせます。ページ版にあるカメラの映像はありません。
 
 ## 抽出元

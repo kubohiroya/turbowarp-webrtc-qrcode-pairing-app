@@ -104,11 +104,29 @@ describe('status between two devices', () => {
       sight: SIGHT.started,
       read: [false, true, true, false, true, false, true],
     };
-    expect(formatStatus(reading, PAGE)).toBe('TWAH1111112222223;A');
-    expect(parseStatus('TWAH1111112222223;A', PAGE)).toEqual({
-      ...reading,
-      read: [...reading.read, false, false, false, false, false],
-    });
+    // 53 is the 5 of ASCII.
+    expect(formatStatus(reading, PAGE)).toBe('TWAH11111122222235');
+    expect(parseStatus('TWAH11111122222235', PAGE)).toEqual(reading);
+  });
+
+  it('carries which codes were read in every character of ASCII, seven to each', () => {
+    for (const count of [7, 14])
+      for (let value = 0; value < 128; value += 1) {
+        const bits = Array.from(
+          { length: 7 },
+          (_, index) => (value & (64 >> index)) !== 0,
+        );
+        const read = count === 7 ? bits : [...bits, ...bits.toReversed()];
+        const status = {
+          from: '111111',
+          to: '222222',
+          sight: SIGHT.started,
+          read,
+        };
+        const text = formatStatus(status, PAGE);
+        expect(text).toHaveLength(17 + count / 7);
+        expect(parseStatus(text, PAGE)).toEqual(status);
+      }
   });
 
   it.each([PAGE_FACE_ADDRESS, FACE_ADDRESS])(
@@ -131,7 +149,7 @@ describe('status between two devices', () => {
     'TWAH1111112222224',
     'TWAH11111122222211',
     'TWAH1111112222222A',
-    'TWAH1111112222223a',
+    'TWAH1111112222223é',
     'TWAH1111112222223AAAAA',
   ])('ignores %s', (text) => expect(parseStatus(text, PAGE)).toBeUndefined());
 });
@@ -330,7 +348,7 @@ describe('two devices facing each other', () => {
     const count = b.screen!.read.sequenceSize;
     // The other device tells of an earlier message with as many codes.
     const stale = new TextEncoder().encode(
-      `TWAH1111112222223${'`'.repeat(Math.ceil(count / 6))}`,
+      `TWAH1111112222223${'\x7f'.repeat(Math.ceil(count / 7))}`,
     );
     const seen = new Set<number>();
     const late = new Set<number>();
