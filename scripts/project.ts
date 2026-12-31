@@ -60,12 +60,15 @@ import {
   CHIME,
   FACE_ADDRESS,
   FACING,
+  FILLING,
+  FINENESS,
   GAME,
   GIVE_UP_MS,
   MARKS_EACH,
   LOST_MS,
   PAGE_FACE_ADDRESS,
   PEERS,
+  PROBE_MS,
   STALL_MS,
   TURN_MS,
 } from '../src/protocol.ts';
@@ -164,6 +167,13 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   読んだ印: '',
   相手が読んだ印: '',
   相手が読んだ番号: '',
+  // How fine the codes may be, as an index of FINENESS: of the code read just now, of the other
+  // device's codes that this one could read, and of the own codes that the other one could read.
+  読めた段階: 0,
+  相手の細かさ: 0,
+  通じた細かさ: 0,
+  返された細かさ: 0,
+  拍: 0,
   値: 0,
   名前: '',
   名前の番号: 0,
@@ -549,6 +559,8 @@ function stageScripts(): Script[] {
           isScreen('合わせる'),
           set('相手の番号', 0),
           set('見える', 0),
+          set('相手の細かさ', 0),
+          set('通じた細かさ', 0),
           set('見られている', 0),
           set('用意', 0),
           set('次の合図', 0),
@@ -806,6 +818,19 @@ const markRead = define(
   true,
 );
 
+/** The entry of `FINENESS` that the other device can read, for the block of the extension. */
+const ofFineness = (values: readonly (string | number)[]): Input =>
+  block(`${TEXT}_split`, {
+    ITEM: x`通じた細かさ + 1`,
+    STRING: values.join(' '),
+    SPLIT: ' ',
+  });
+const useFineness = pairing('setPairingQrFineness', {
+  ...session,
+  VERSION: ofFineness(FINENESS.map(({ version }) => version)),
+  LEVEL: ofFineness(FINENESS.map(({ level }) => level)),
+});
+
 const showCode: Block[] = [
   measure.call(),
   set('QRの幅', x`語`),
@@ -834,12 +859,23 @@ const codeScripts: Script[] = [
       when('QRを見せる'),
       set('見せた番号', 0),
       set('印の時刻', timer),
+      set('見せる番号', 0),
+      given(isScreen('つなぐ'), useFineness),
       until(
         // Once connected, there is nothing left to show.
         x`not (${isScreen('2', 'B', 'つなぐ')}) or ${pairing('pairingQrPartCount')} = 0`,
         either(
           isScreen('つなぐ'),
           [
+            given(
+              // The devices may have been moved apart. The same message goes on in coarser codes.
+              x`見せる番号 > 0 and 通じた細かさ > 0 and ${timer} - 印の時刻 > ${STALL_MS / 1000}`,
+              set('通じた細かさ', 0),
+              useFineness,
+              set('相手が読んだ番号', ''),
+              set('印の時刻', timer),
+              set('見せた番号', 0),
+            ),
             chooseCode.call(),
             either(
               x`見せる番号 = 0`,
@@ -1029,9 +1065,12 @@ const isPaired = condition(`${PAIRING}_isPairingConnected`, session);
 /** Everything was read. The connection needs no more codes, so losing sight of the other device does not matter. */
 const isWhole = x`${isPaired} or ${pairing('pairingPhase')} = 'answer-received' or ${pairing('pairingPhase')} = 'connecting'`;
 
+const filledUp = (index: 1 | 2): Input =>
+  x`語 & ${block(`${TEXT}_letters_of`, { LETTER1: 1, LETTER2: FINENESS[index].length - FACING.length - 14, STRING: FILLING.repeat(FINENESS[index].length) })}`;
+
 const statusScripts: Script[] = [
   {
-    note: '相手を探す間は、この作品のアドレスと自分の番号をQRコードにして見せます。相手が見えたら、相手の番号と、どこまで進んだか（1:見えた 2:始めたい 3:始めた）を見せます。',
+    note: '相手を探す間は、この作品のアドレスと自分の番号をQRコードにして見せます。相手が見えたら、相手の番号と、どこまで進んだか（1:見えた 2:始めたい 3:始めた）を見せます。始めるまでは、1つおきに細かいQRコードにして、相手のカメラがどこまで読めるかを確かめます。',
     blocks: [
       when('画面が変わった'),
       block(`${DISPLAY}_hideQrCode`),
@@ -1058,7 +1097,17 @@ const statusScripts: Script[] = [
                   [
                     set(
                       '語',
-                      x`${FACING} & 自分の番号 & 相手の番号 & (用意 + 1)`,
+                      x`${FACING} & 自分の番号 & 相手の番号 & (用意 + 1) & 相手の細かさ`,
+                    ),
+                    // Every other code is a finer one, to find out what the other device can read.
+                    set('拍', x`floor(${timer} * ${1000 / PROBE_MS}) % 4`),
+                    given(
+                      x`拍 % 2 = 1 and 通じた細かさ < ${FINENESS.length - 1}`,
+                      either(
+                        x`拍 = 1 or 通じた細かさ = 1`,
+                        [set('語', filledUp(2))],
+                        [set('語', filledUp(1))],
+                      ),
                     ),
                   ],
                   [set('語', x`${FACE_ADDRESS + '#'} & 自分の番号`)],
@@ -1140,6 +1189,8 @@ function watchScripts(): Script[] {
       set('読めた宛先', 0),
       set('読めた状態', 4),
       set('読めた印', ''),
+      set('読めた段階', 0),
+      set('返された細かさ', 0),
       either(
         x`${contains(x`#文`, FACE_ADDRESS + '#')} or ${contains(x`#文`, PAGE_FACE_ADDRESS + '#')}`,
         [
@@ -1166,14 +1217,33 @@ function watchScripts(): Script[] {
                 STRING: x`#文`,
               }),
             ),
-            set('番号', FACING.length + 14),
-            repeat(
-              x`${block('operator_length', { STRING: x`#文` })} - ${FACING.length + 13}`,
-              set(
-                '読めた印',
-                x`読めた印 & ${block('operator_letter_of', { LETTER: x`番号`, STRING: x`#文` })}`,
-              ),
-              change('番号', 1),
+            either(
+              x`読めた状態 = 3`,
+              [
+                set(
+                  '読めた印',
+                  block(`${TEXT}_letters_of`, {
+                    LETTER1: FACING.length + 14,
+                    LETTER2: block('operator_length', { STRING: x`#文` }),
+                    STRING: x`#文`,
+                  }),
+                ),
+              ],
+              [
+                set(
+                  '返された細かさ',
+                  block('operator_letter_of', {
+                    LETTER: FACING.length + 14,
+                    STRING: x`#文`,
+                  }),
+                ),
+                ...FINENESS.map(({ length }, index) =>
+                  given(
+                    x`not (${block('operator_length', { STRING: x`#文` })} < ${length})`,
+                    set('読めた段階', index),
+                  ),
+                ).slice(1),
+              ],
             ),
           ),
         ],
@@ -1248,6 +1318,14 @@ function watchScripts(): Script[] {
               either(
                 x`読めた宛先 = 自分の番号`,
                 [
+                  given(
+                    x`読めた段階 > 相手の細かさ`,
+                    set('相手の細かさ', x`読めた段階`),
+                  ),
+                  given(
+                    x`返された細かさ > 通じた細かさ`,
+                    set('通じた細かさ', x`返された細かさ`),
+                  ),
                   given(
                     x`見られている = 0`,
                     set('見られている', 1),
@@ -1337,6 +1415,8 @@ function watchScripts(): Script[] {
           given(
             x`見える = 1 and ${timer} - 見えた時刻 > ${GONE} and not ${isPaired}`,
             set('見える', 0),
+            set('相手の細かさ', 0),
+            set('通じた細かさ', 0),
             set('見られている', 0),
             set('用意', 0),
             set('次の合図', 0),
