@@ -340,20 +340,20 @@ function stageScripts(): Script[] {
           given(x`ステージの高さ > ${TALL}`, set('ステージの高さ', TALL)),
         ),
         set('文字のY', x`(${height} - ステージの高さ) / 2`),
-        // At the top, close to the camera, with nothing above it.
-        set('QRの上', x`ステージの高さ / 2`),
+        // At the top, close to the camera, with nothing above it but the frame that lights up.
+        set('QRの上', x`ステージの高さ / 2 - ${art.EDGE}`),
         either(
           x`ステージの幅 < ${BESIDE}`,
           [
             set('上のボタンのY', x`文字のY - 42`),
-            set('QRの左', x`0 - ステージの幅 / 2`),
+            set('QRの左', x`${art.EDGE} - ステージの幅 / 2`),
             set('QRの下', x`文字のY - 21`),
           ],
           [
             set('文字のX', x`${width / 2} - ステージの幅 / 2`),
             set('上のボタンのY', x`ステージの高さ / 2 - 21`),
             set('QRの左', x`文字のX + 172`),
-            set('QRの下', x`0 - ステージの高さ / 2`),
+            set('QRの下', x`${art.EDGE} - ステージの高さ / 2`),
           ],
         ),
         set('QRの右', x`0 - QRの左`),
@@ -750,6 +750,8 @@ const codeScripts: Script[] = [
     note: '接続に使うQRコードは何枚かに分かれています。0.35秒ごとに次の1枚に替えます。',
     blocks: [
       when('QRを見せる'),
+      // The extension puts the costume back as soon as the exchange is over, in the size of the code.
+      costume('empty'),
       until(
         // Once connected, there is nothing left to show.
         x`not (${isScreen('2', 'B', 'つなぐ')}) or ${pairing('pairingQrPartCount')} = 0`,
@@ -1243,8 +1245,8 @@ const edgeScripts = (toX: Input, toY: Input): Script[] => [
       when('枠を光らせる'),
       go(toX, toY),
       costume(x`枠の色`),
-      // Behind the code, whose white margin a camera needs to read it.
-      block('looks_gotofrontback', {}, { FRONT_BACK: 'back' }),
+      // In front of the texts, whose white ground would hide parts of it. The code keeps clear of it.
+      block('looks_gotofrontback', {}, { FRONT_BACK: 'front' }),
       block('looks_cleargraphiceffects'),
       show,
       wait(0.07),
@@ -1918,6 +1920,7 @@ export function createProject({ first }: Variant): Built {
     sprite('番号のQRコード', statusScripts, [picture('blank', art.puck)]),
     sprite('QRコード', codeScripts, [
       picture('address', art.address(READER_ADDRESS)),
+      picture('empty', art.empty),
     ]),
     sprite('大きく', sizeScripts(1, -8), [picture('＋', art.corner('＋', 32))]),
     sprite('小さく', sizeScripts(-1, -46), [picture('−', art.corner('−', 32))]),
