@@ -399,7 +399,11 @@ function stageScripts(): Script[] {
       blocks: [
         when('読み取りを見守る'),
         set('読み取り', 0),
-        block('data_showvariable', {}, { VARIABLE: '読み取り' }),
+        // Face to face, it would hide a corner of the code that the other device reads.
+        given(
+          isScreen('3', 'A'),
+          block('data_showvariable', {}, { VARIABLE: '読み取り' }),
+        ),
         until(
           x`not (${isScreen('3', 'A', 'つなぐ')})`,
           given(

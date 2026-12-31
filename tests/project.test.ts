@@ -136,6 +136,26 @@ describe('air hockey made of blocks', () => {
     expect(wrong).toEqual([]);
   });
 
+  // The number is drawn over the stage. Face to face, it hid a corner of the code from the other device.
+  it('shows the number of codes read only where no other device reads the screen', () => {
+    for (const { blocks } of targetsOf('向かい合わせ'))
+      for (const { opcode, parent } of Object.values(blocks)) {
+        if (opcode !== 'data_showvariable') continue;
+        const around = blocks[parent ?? ''];
+        expect(around?.opcode).toBe('control_if');
+        const screens: string[] = [];
+        const collect = (input: unknown): void => {
+          if (Array.isArray(input)) {
+            if (input[0] === 10 && input[1]) screens.push(String(input[1]));
+            input.forEach(collect);
+          } else if (typeof input === 'string' && blocks[input])
+            Object.values(blocks[input].inputs).forEach(collect);
+        };
+        collect(around?.inputs['CONDITION']);
+        expect(screens.sort()).toEqual(['3', 'A']);
+      }
+  });
+
   it('is opened by the addresses in its QR codes', () => {
     const root =
       'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/';
