@@ -113,11 +113,10 @@
         display: grid;
         gap: 1rem;
       }
-      /* Side by side, the same row of both modes stands at the same height. */
       @media (min-width: 44rem) {
         main {
           grid-template-columns: 1fr auto;
-          row-gap: 0.75rem;
+          row-gap: 1.5rem;
         }
         header {
           align-self: center;
@@ -131,21 +130,30 @@
         }
         #modes {
           grid-column: 1 / -1;
-        }
-        #modes {
-          grid-template: repeat(7, auto) / 1fr 1fr;
-          row-gap: 0;
-        }
-        .mode {
-          grid-row: span 7;
-          grid-template-rows: subgrid;
+          grid-template-columns: 1fr 1fr;
         }
       }
+      /* All of it is the button. */
       .mode {
-        border: 2px solid #94a3b8;
+        background: light-dark(#eff6ff, #172554);
+        border: 2px solid #1d4ed8;
         border-radius: 0.75rem;
-        display: grid;
+        box-shadow: 0 0.25rem 0 #1d4ed8;
+        color: inherit;
+        display: block;
         padding: 0.75rem 1rem;
+        text-decoration: none;
+      }
+      .mode:hover {
+        background: light-dark(#dbeafe, #1e3a8a);
+      }
+      .mode:focus-visible {
+        outline: 3px solid #f59e0b;
+        outline-offset: 3px;
+      }
+      .mode:active {
+        box-shadow: none;
+        transform: translateY(0.25rem);
       }
       .mode h2 {
         font-size: 1.2rem;
@@ -153,42 +161,11 @@
         margin: 0 0 0.5rem;
         text-align: center;
       }
-      .scene {
-        padding-bottom: 0.5rem;
-      }
       .scene svg {
         display: block;
         margin: 0 auto;
-        max-height: 7.5rem;
+        max-height: 8.5rem;
         max-width: 100%;
-      }
-      .mode dl,
-      .mode dl > div {
-        display: contents;
-      }
-      .mode .row {
-        border-top: 1px solid #94a3b8;
-        display: block;
-        padding: 0.5rem 0;
-      }
-      .mode dt {
-        font-size: 0.85rem;
-        opacity: 0.75;
-      }
-      .mode dd {
-        font-weight: 600;
-        margin: 0;
-      }
-      .mode a {
-        align-self: end;
-        background: #1d4ed8;
-        border-radius: 0.5rem;
-        color: #fff;
-        font-weight: 700;
-        margin-top: 0.5rem;
-        padding: 0.75rem;
-        text-align: center;
-        text-decoration: none;
       }
     </style>
   </head>
@@ -200,52 +177,14 @@
         <div id="table"></div>
       </header>
       <div id="modes">
-        <section class="mode" aria-labelledby="rear">
+        <a class="mode" href="./rear/" aria-labelledby="rear">
           <h2 id="rear" data-text="rearMode"></h2>
           <div class="scene" id="rear-scene"></div>
-          <dl>
-            <div class="row">
-              <dt data-text="suitedTo"></dt>
-              <dd data-text="rearSuitedTo"></dd>
-            </div>
-            <div class="row">
-              <dt data-text="howItConnects"></dt>
-              <dd data-text="rearHow"></dd>
-            </div>
-            <div class="row">
-              <dt data-text="whatYouDo"></dt>
-              <dd data-text="rearDo"></dd>
-            </div>
-            <div class="row">
-              <dt data-text="howToStart"></dt>
-              <dd data-text="rearStart"></dd>
-            </div>
-          </dl>
-          <a href="./rear/" data-text="openRearMode"></a>
-        </section>
-        <section class="mode" aria-labelledby="face">
+        </a>
+        <a class="mode" href="./face/" aria-labelledby="face">
           <h2 id="face" data-text="faceMode"></h2>
           <div class="scene" id="face-scene"></div>
-          <dl>
-            <div class="row">
-              <dt data-text="suitedTo"></dt>
-              <dd data-text="faceSuitedTo"></dd>
-            </div>
-            <div class="row">
-              <dt data-text="howItConnects"></dt>
-              <dd data-text="faceHow"></dd>
-            </div>
-            <div class="row">
-              <dt data-text="whatYouDo"></dt>
-              <dd data-text="faceDo"></dd>
-            </div>
-            <div class="row">
-              <dt data-text="howToStart"></dt>
-              <dd data-text="faceStart"></dd>
-            </div>
-          </dl>
-          <a href="./face/" data-text="openFaceMode"></a>
-        </section>
+        </a>
       </div>
       <figure id="share">
         <figcaption data-text="openElsewhere"></figcaption>
