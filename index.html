@@ -109,9 +109,6 @@
         height: 100%;
         width: 100%;
       }
-      #plus {
-        justify-self: center;
-      }
       #modes {
         display: grid;
         gap: 1rem;
@@ -131,13 +128,16 @@
           height: 8rem;
           width: 8rem;
         }
-        #modes,
-        #plus {
+        #modes {
           grid-column: 1 / -1;
         }
         #modes {
           grid-template-columns: 1fr 1fr;
         }
+      }
+      .entrance {
+        display: flex;
+        flex-direction: column;
       }
       /* All of it is the button. */
       .mode {
@@ -147,6 +147,7 @@
         box-shadow: 0 0.25rem 0 #1d4ed8;
         color: inherit;
         display: block;
+        flex: 1;
         padding: 0.75rem 1rem;
         text-decoration: none;
       }
@@ -164,8 +165,23 @@
       .mode h2 {
         font-size: 1.2rem;
         line-height: 1.35;
-        margin: 0 0 0.5rem;
+        margin: 0;
         text-align: center;
+      }
+      .mode p {
+        margin: 0.5rem 0 0;
+        text-align: center;
+      }
+      .mode .version {
+        font-weight: 600;
+        margin: 0 0 0.5rem;
+      }
+      .more {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.25rem;
+        justify-content: center;
+        margin: 0.75rem 0 0;
       }
       .scene svg {
         display: block;
@@ -180,19 +196,102 @@
       <header>
         <h1 data-text="checkTitle"></h1>
         <p data-text="checkIntro"></p>
-        <div id="table"></div>
+        <div id="table" data-scene="table"></div>
       </header>
       <div id="modes">
-        <a class="mode" href="./rear/" aria-labelledby="rear">
-          <h2 id="rear" data-text="rearMode"></h2>
-          <div class="scene" id="rear-scene"></div>
-        </a>
-        <a class="mode" href="./face/" aria-labelledby="face">
-          <h2 id="face" data-text="faceMode"></h2>
-          <div class="scene" id="face-scene"></div>
-        </a>
+        <div class="entrance">
+          <a
+            class="mode"
+            href="./rear/"
+            aria-labelledby="rear rear-version"
+            aria-describedby="rear-start"
+          >
+            <h2 id="rear" data-text="rearMode"></h2>
+            <p class="version" id="rear-version" data-text="pageVersion"></p>
+            <div class="scene" data-scene="rear"></div>
+            <p id="rear-start" data-text="rearStart"></p>
+          </a>
+        </div>
+        <div class="entrance">
+          <a
+            class="mode"
+            href="./face/"
+            aria-labelledby="face face-version"
+            aria-describedby="face-start"
+          >
+            <h2 id="face" data-text="faceMode"></h2>
+            <p class="version" id="face-version" data-text="pageVersion"></p>
+            <div class="scene" data-scene="face"></div>
+            <p id="face-start" data-text="faceStart"></p>
+          </a>
+        </div>
+        <div class="entrance">
+          <a
+            class="mode"
+            data-project="air-hockey"
+            data-link="play"
+            aria-labelledby="plus-rear plus-rear-version"
+            aria-describedby="plus-rear-start"
+          >
+            <h2 id="plus-rear" data-text="rearMode"></h2>
+            <p
+              class="version"
+              id="plus-rear-version"
+              data-text="plusVersion"
+            ></p>
+            <div class="scene" data-scene="rear"></div>
+            <p id="plus-rear-start" data-text="rearStart"></p>
+          </a>
+          <p class="more">
+            <a
+              data-project="air-hockey"
+              data-link="edit"
+              data-text="plusEdit"
+              aria-describedby="plus-rear plus-rear-version"
+            ></a>
+            <a
+              data-project="air-hockey"
+              data-link="download"
+              data-text="plusDownload"
+              aria-describedby="plus-rear plus-rear-version"
+              download
+            ></a>
+          </p>
+        </div>
+        <div class="entrance">
+          <a
+            class="mode"
+            data-project="air-hockey-face"
+            data-link="play"
+            aria-labelledby="plus-face plus-face-version"
+            aria-describedby="plus-face-start"
+          >
+            <h2 id="plus-face" data-text="faceMode"></h2>
+            <p
+              class="version"
+              id="plus-face-version"
+              data-text="plusVersion"
+            ></p>
+            <div class="scene" data-scene="face"></div>
+            <p id="plus-face-start" data-text="faceStart"></p>
+          </a>
+          <p class="more">
+            <a
+              data-project="air-hockey-face"
+              data-link="edit"
+              data-text="plusEdit"
+              aria-describedby="plus-face plus-face-version"
+            ></a>
+            <a
+              data-project="air-hockey-face"
+              data-link="download"
+              data-text="plusDownload"
+              aria-describedby="plus-face plus-face-version"
+              download
+            ></a>
+          </p>
+        </div>
       </div>
-      <a id="plus" href="./plus/" data-text="plusLink"></a>
       <figure id="share">
         <figcaption data-text="openElsewhere"></figcaption>
         <div id="share-code" role="img" data-label="pageAddressCode"></div>

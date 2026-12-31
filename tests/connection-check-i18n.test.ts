@@ -43,7 +43,6 @@ describe('languages of the connection check', () => {
     'index',
     'rear/index',
     'face/index',
-    'plus/index',
     'plus/a/index',
     'plus/face/index',
   ])('names only texts that exist in %s.html', (page) => {
