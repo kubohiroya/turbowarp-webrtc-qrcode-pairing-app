@@ -40,6 +40,15 @@ const TITLES: Readonly<Record<Screen, string>> = {
   B: messages.titleB,
   C: messages.titleC,
 };
+const SIGNS: Readonly<Record<Screen, string>> = {
+  1: '①',
+  2: '②',
+  3: '③',
+  4: '④',
+  A: 'A',
+  B: 'B',
+  C: 'C',
+};
 const CODE_INTERVAL_MS = 700;
 /** How long the word that all is read stays before the next screen. */
 const DONE_MS = 1000;
@@ -89,18 +98,10 @@ let chosen: CameraChoice | undefined;
 const elapsed = (): number => (performance.now() - startedAt) / 1000;
 const wait = (milliseconds: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, milliseconds));
-/** One sentence, or the steps of a screen in order. */
-const say = (text: string | readonly string[]): void => {
-  if (typeof text === 'string') {
-    status.textContent = text;
-    return;
-  }
-  const list = document.createElement('ol');
-  for (const step of text)
-    list.append(
-      Object.assign(document.createElement('li'), { textContent: step }),
-    );
-  status.replaceChildren(list);
+/** What the title and the buttons do not say already. */
+const say = (text = '', spokenOnly = false): void => {
+  status.classList.toggle('spoken', spokenOnly);
+  status.textContent = text;
 };
 
 /** Where the way back leads. A device that changed its role on screen A came to screen 2 from there. */
@@ -115,13 +116,12 @@ const previous = (screen: Screen): '1' | '2' | 'A' | undefined =>
 
 function setScreen(screen: Screen): void {
   document.body.dataset['screen'] = screen;
+  element('screen-name').textContent = messages.screenName(SIGNS[screen]);
   element('title').textContent = TITLES[screen];
   if (screen === '1' || screen === '3')
     element('scene').innerHTML = scene(screen === '1' ? 'you' : 'they');
   const to = previous(screen);
-  const label = to
-    ? messages.backToScreen({ 1: '①', 2: '②', A: 'A' }[to])
-    : messages.backToModes;
+  const label = to ? messages.backToScreen(SIGNS[to]) : messages.backToModes;
   back.title = label;
   back.setAttribute('aria-label', label);
   banner.hidden = true;
@@ -348,7 +348,7 @@ async function readMessage(
     if (message) {
       drawProgress(progress, required, []);
       showBanner(messages.allRead);
-      say(kind === 'offer' ? messages.goingToB : messages.goingTo4);
+      say();
       signal(true);
       void chime.play(readingNotes(required, true));
       if (record) {
@@ -358,7 +358,7 @@ async function readMessage(
       }
     } else if (received !== seen) {
       drawProgress(progress, required, missing);
-      if (received) say(messages.readSoFar(received, required));
+      if (received) say(messages.readSoFar(received, required), true);
       if (received > seen) {
         signal(false);
         void chime.play(readingNotes(received, false));
@@ -373,7 +373,7 @@ async function readMessage(
 function showConnected(screen: '4' | 'C'): void {
   setScreen(screen);
   showBanner(messages.connectedBanner);
-  say(messages.checking);
+  say();
 }
 
 function playChime(inMs: number): void {
@@ -402,11 +402,10 @@ function createPeer(role: Role, current: number): CheckPeer {
       } else if (document.body.dataset['screen'] === '4') showConnected('4');
     },
     onMeasured: () => {
-      say(messages.checkedBothWays);
       setTimeout(() => {
         if (current !== attempt || !peer || !record) return;
         together.open(peer, record, chime, () => {
-          if (current === attempt) finish('connected', messages.succeeded);
+          if (current === attempt) finish('connected', '');
         });
       }, 1000);
     },
@@ -461,7 +460,7 @@ function readSettings(): void {
 function screen1(): void {
   begin('show');
   setScreen('1');
-  say([messages.step1Scan, messages.step1Next]);
+  say();
   showPageLink();
 }
 
@@ -479,7 +478,7 @@ async function screenA(): Promise<void> {
   try {
     await openCamera();
     if (current !== attempt) return;
-    say(messages.scan2);
+    say();
     const offer = await readMessage('offer');
     if (current !== attempt || !offer) return;
     peer = createPeer('read', current);
@@ -490,7 +489,7 @@ async function screenA(): Promise<void> {
     if (current !== attempt) return;
     scanner.close();
     setScreen('B');
-    say([messages.askToStartCamera, messages.showCode]);
+    say();
     await makeCodes(answer, 'answer', offer);
   } catch (error) {
     if (current === attempt) fail(error);
@@ -529,11 +528,7 @@ function showCodesAgain(): void {
   scanner.close();
   setScreen('2');
   toCamera.disabled = false;
-  say([
-    ...(swapped ? [messages.askToSwitch] : []),
-    messages.showCode,
-    messages.thenStartCamera,
-  ]);
+  say(swapped ? messages.askToSwitch : '');
 }
 
 async function screen3(): Promise<void> {
@@ -545,7 +540,7 @@ async function screen3(): Promise<void> {
   try {
     await openCamera();
     if (current !== attempt || document.body.dataset['screen'] !== '3') return;
-    say(messages.scanB);
+    say();
     const answer = await readMessage('answer', offerId);
     if (current !== attempt || !answer) return;
     scanner.close();

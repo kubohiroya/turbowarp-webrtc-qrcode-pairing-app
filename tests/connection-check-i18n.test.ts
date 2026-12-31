@@ -33,16 +33,8 @@ describe('languages of the connection check', () => {
 
   // The other device may speak another language, where the button has another name.
   it('points to the buttons of the other device without their names', () => {
-    for (const { cannotReadHelp, askToStartCamera, askToSwitch, faceIntro } of [
-      ja,
-      en,
-    ]) {
-      for (const text of [
-        cannotReadHelp,
-        askToStartCamera,
-        askToSwitch,
-        faceIntro,
-      ])
+    for (const { cannotReadHelp, askToSwitch, faceIntro } of [ja, en]) {
+      for (const text of [cannotReadHelp, askToSwitch, faceIntro])
         expect(text).not.toMatch(/[「"]/u);
     }
   });
