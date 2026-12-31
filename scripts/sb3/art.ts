@@ -118,6 +118,9 @@ export function facing(
   );
 }
 
+/** Nothing to see, whatever the size of the sprite. */
+export const empty = svg(2, 2, '');
+
 /** Lights up when the camera sees the other code. */
 export const EDGE = 9;
 export const EDGE_COLOURS = { gray: '#94a3b8', green: '#22c55e' } as const;

@@ -13,6 +13,7 @@ import {
 } from './face-status.js';
 import type { Role } from './record.js';
 import {
+  FINE_STALL_MS,
   FINENESS,
   GIVE_UP_MS,
   LOST_MS,
@@ -374,9 +375,9 @@ export class FaceHandshake {
     this.turn();
   }
 
-  /** The same message in more and coarser codes, as the devices may have been moved apart. */
+  /** The same message in codes one step coarser, as this fineness is not read well enough. */
   private coarsen(codes: PairingCodes): void {
-    this.theirFinest = 0;
+    this.theirFinest -= 1;
     const { maxVersion, errorCorrectionLevel: level } = this.detail;
     const symbols = createStructuredAppend(codes.text, { level, maxVersion });
     this.present({
@@ -406,7 +407,7 @@ export class FaceHandshake {
     const { codes } = this;
     if (!codes || this.phase !== 'exchanging') return;
     if (
-      this.stalled &&
+      this.now() - this.theirMarksAt > FINE_STALL_MS &&
       !this.answered &&
       !this.options.maxVersion &&
       this.theirFinest &&

@@ -77,6 +77,29 @@ describe('air hockey made of blocks', () => {
     }
   });
 
+  // The extension gives a sprite its own costume back when the exchange is over, at a moment of its choosing.
+  it('has nothing to flash up behind the codes of a connection', () => {
+    const blocks = targetsOf('向かい合わせ').flatMap(({ blocks }) =>
+      Object.values(blocks).some(
+        ({ opcode }) =>
+          opcode === 'kubohiroyawebrtcqrcodepairing_showNextPairingQrPart',
+      )
+        ? [blocks]
+        : [],
+    );
+    expect(blocks).toHaveLength(1);
+    const [codes = {}] = blocks;
+    const hat = Object.values(codes).find(
+      ({ opcode, fields }) =>
+        opcode === 'event_whenbroadcastreceived' &&
+        fields['BROADCAST_OPTION']?.[0] === 'QRを見せる',
+    );
+    const first = codes[hat?.next ?? ''];
+    expect(first?.opcode).toBe('looks_switchcostumeto');
+    const menu = first?.inputs['COSTUME']?.[1];
+    expect(codes[String(menu)]?.fields['COSTUME']?.[0]).toBe('empty');
+  });
+
   it('has every picture in both languages', () => {
     for (const { costumes } of targetsOf('1')) {
       const named = (language: string): string[] =>

@@ -50,6 +50,11 @@ export const TURN_MS = 350;
  */
 export const STALL_MS = 3000;
 /**
+ * The same for codes finer than the coarsest: the message goes on in codes one step coarser. A camera that
+ * read a fine code once may do so only now and then, and waiting for it takes longer than more codes do.
+ */
+export const FINE_STALL_MS = 1000;
+/**
  * Without a readable code for this long, connecting is given up, and both look for each other again.
  * Until then nothing that was read is dropped. A device that has read everything does not give up
  * for this reason at all: the connection needs no more codes. The other one cannot know that, so
