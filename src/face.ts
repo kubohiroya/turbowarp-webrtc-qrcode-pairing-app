@@ -273,7 +273,7 @@ function drawOutline(seen: SeenCode | undefined): void {
 /** Follows the handshake: what to show, and what the user can do about it. */
 function update(): void {
   if (!handshake || !record) return;
-  const { phase, lost, sees, isSeen, ready, remainingMs } = handshake;
+  const { phase, lost, sees, isSeen, ready } = handshake;
   go.disabled = !isSeen || ready;
   element('i-see').classList.toggle('done', sees);
   element('they-see').classList.toggle('done', isSeen);
@@ -284,7 +284,7 @@ function update(): void {
       sees && isSeen
         ? ready
           ? messages.aboutToStart
-          : messages.startsIn(Math.ceil(remainingMs / 1000))
+          : messages.seeEachOther
         : lost && !sees
           ? messages.lostHelp
           : tooSmall && sees
@@ -455,16 +455,9 @@ async function start(): Promise<void> {
     },
   });
   update();
-  let seconds = 0;
   ticking = setInterval(() => {
     handshake?.tick();
     sight.tick();
-    const left = Math.ceil(
-      (handshake?.isSeen ? handshake.remainingMs : 0) / 1000,
-    );
-    if (left === seconds) return;
-    seconds = left;
-    if (left) update();
   }, 50);
   try {
     await scanner.scan(async (seen) => {

@@ -266,7 +266,7 @@ describe('two devices facing each other', () => {
 
   it('start again together when one of them did', async () => {
     const { time, a, b } = pair();
-    await run(a, b, time, 6000);
+    await run(a, b, time, 2000);
     expect(b.handshake.phase).toBe('exchanging');
     const again = new Device('EEEEEEEE', () => time.now);
     await run(again, b, time, 2000);

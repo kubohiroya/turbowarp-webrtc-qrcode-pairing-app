@@ -128,6 +128,7 @@ export const ja = {
     'こちらは相手を読めました。この画面が相手のカメラに映るように、向きを合わせてください。',
   alignHelp:
     '2台を向かい合わせ、相手のQRコードが点線の枠に入るようにしてください。合わないときは、相手の画面のQRコードを、指で動かすか小さくします。',
+  seeEachOther: '互いに読めました。そのまま動かさないでください。',
   exchanging: '自動でつないでいます。そのまま動かさずにお待ちください。',
   sceneYou: 'あなた',
   sceneOther: '相手',
@@ -169,8 +170,6 @@ export const ja = {
   codeOf: (index: number, count: number): string => `${index} / ${count} 枚目`,
   readSoFar: (read: number, count: number): string =>
     `${count}枚中${read}枚を読み取りました。そのまま映してください。`,
-  startsIn: (seconds: number): string =>
-    `互いに読めています。「接続を開始」か、相手の画面の青いボタンを押してください。押さなくても、あと${seconds}秒で始まります。`,
   errTimeout: (seconds: number): string =>
     `${seconds} 秒待ってもつながりませんでした。`,
   sceneLabel: (you: string, other: string): string =>
