@@ -380,7 +380,7 @@ async function start(): Promise<void> {
         chime.hum(false);
         setStep('done', messages.faceDone, messages.faceConnected);
         showBanner(messages.connectedBanner);
-        flash(element('flash'), true);
+        flash(element('flash'), 'all');
         mine.vibration = vibrate(true);
         render();
       },
@@ -410,7 +410,7 @@ async function start(): Promise<void> {
   let wasLost = false;
   const sight = new Sight({
     beat: () => {
-      flash(element('flash'), false);
+      flash(element('flash'), 'seen');
       vibrateSight(true);
     },
     found: () => {
@@ -469,7 +469,7 @@ async function start(): Promise<void> {
           (_, index) => received + index,
         ),
       );
-      flash(element('flash'), whole);
+      flash(element('flash'), whole ? 'all' : 'one');
       mine.vibration = vibrate(whole);
       sight.rest(whole);
       void chime.play(readingNotes(received, whole));

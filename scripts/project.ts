@@ -232,6 +232,7 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   割合: 0,
   近づく速さ: 0,
   速さ: 0,
+  枠の色: 'gray',
   番号: 0,
   語: '',
   文字: '',
@@ -609,6 +610,11 @@ function stageScripts(): Script[] {
             set(
               '読み取り',
               x`読んだ枚数 & ' / ' & ${pairing('pairingRequiredParts')}`,
+            ),
+            given(
+              isScreen('つなぐ'),
+              set('枠の色', 'green'),
+              send('枠を光らせる'),
             ),
             either(
               x`読んだ枚数 = ${pairing('pairingRequiredParts')}`,
@@ -1175,6 +1181,7 @@ function watchScripts(): Script[] {
           [set('次の合図', x`${timer} + 0.5`)],
         ),
         block(`${VIBRATION}_start`, { SECONDS: 0.035 }),
+        set('枠の色', 'gray'),
         send('枠を光らせる'),
       ),
     ],
@@ -1377,7 +1384,7 @@ function watchScripts(): Script[] {
   );
   return [
     {
-      note: '相手のQRコードを読み続けます。読めている間は、0.5秒ごとに短く1回振動し、画面の枠が緑に光ります。',
+      note: '相手のQRコードを読み続けます。読めている間は、0.5秒ごとに短く1回振動し、画面の枠が灰色に光ります。接続に必要なQRコードを新しく受け取ったときは、緑に光ります。',
       blocks: [
         when('見張る'),
         until(
@@ -1501,11 +1508,15 @@ const toneScripts: Script[] = [
   },
 ];
 
-const frameScripts: Script[] = [
+/** One side of the frame around the whole stage, whatever its shape. */
+const edgeScripts = (toX: Input, toY: Input): Script[] => [
   {
     blocks: [
       when('枠を光らせる'),
-      go(x`文字のX`, x`文字のY`),
+      go(toX, toY),
+      costume(x`枠の色`),
+      // Behind the code, whose white margin a camera needs to read it.
+      block('looks_gotofrontback', {}, { FRONT_BACK: 'back' }),
       block('looks_cleargraphiceffects'),
       show,
       wait(0.07),
@@ -2275,7 +2286,25 @@ export function createProject({ first }: Variant): Built {
       [picture('blank', art.puck)],
       [tone('無限音階1'), tone('無限音階2')],
     ),
-    sprite('枠', frameScripts, [picture('frame', art.frame)]),
+    ...(
+      [
+        ['上', 0, x`ステージの高さ / 2 - ${art.EDGE / 2}`],
+        ['下', 0, x`${art.EDGE / 2} - ステージの高さ / 2`],
+        ['左', x`${art.EDGE / 2} - ステージの幅 / 2`, 0],
+        ['右', x`ステージの幅 / 2 - ${art.EDGE / 2}`, 0],
+      ] as const
+    ).map(([side, toX, toY]) =>
+      sprite(`枠の${side}`, edgeScripts(toX, toY), [
+        ...Object.entries(art.EDGE_COLOURS).map(([name, colour]) =>
+          picture(
+            name,
+            toX === 0
+              ? art.edge(WIDEST, art.EDGE, colour)
+              : art.edge(art.EDGE, TALL, colour),
+          ),
+        ),
+      ]),
+    ),
   ];
   return {
     project: {
