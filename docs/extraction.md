@@ -6,3 +6,7 @@
 既存アプリは変更しない。用途固有のblock、モデル、認証情報、peer設定、拡張bundleは抽出しない。上記の設計パターンを最小構成へ一般化し、生成器と背景SVGは新規に作成した。既存コードの全文コピーではない。共有DOM機能はMPL-2.0のturbowarp-app-shell 0.2.0を依存として再利用する。
 
 将来の拡張埋め込みではexact version、artifact hash、API manifest、評価順序を固定する。初期雛形には拡張はなく、SB3の緑の旗で状態変数が更新されるだけ。配布ページはプレイヤーを内蔵しない。player、local-host、オフライン配布は用途確定後の追加項目。
+
+## 接続のページ
+
+トップページ、2つのつなぎ方、その試験は、turbowarp-webrtc-qrcode-pairing の commit 4ab5cac にある `connection-check/`（MPL-2.0）から移した。QRコードの分割・再構成・検証は移さず、npmで公開された同パッケージの`src/qr/`を、版を固定して読み込む。これに伴い、ひな形の配布ページとturbowarp-app-shellへの依存を外した。

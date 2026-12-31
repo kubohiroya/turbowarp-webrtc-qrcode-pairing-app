@@ -6,39 +6,26 @@
 <img src=".github/readme/figure.ja.png" alt="WebRTC QRCode Pairing App は WebRTC の Offer と Answer を QR コードで運び、2台の端末をペアリングする" width="1200">
 <!-- /readme-figure -->
 
-QRコードでWebRTCのOffer／Answerを搬送し、2台の端末のペアリングを検証するアプリです。
+2台の端末がQRコードを読み合うと直接つながり、2つの画面が1つの台になるエアホッケーです。[アプリを開く](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)
 
-## 現在の内容
+## 遊び方
 
-turbowarp-app-templateから生成した初期雛形です。用途固有の機能は未実装です。
+1. 2台で[トップページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)を開き、つなぎ方を選びます。
+   - **[背面カメラ併用モード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/rear/)**：スマートフォンやタブレットを手に持って使うとき。1台がQRコードを見せ、もう1台が撮影し、役割を入れ替えてもう一度行います。
+   - **[前面カメラ向かい合わせモード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/face/)**：ノートPCや、立てたタブレットを机に置いて使うとき。画面どうしを向かい合わせると、自動で進みます。
+2. つながったら、2台の上の辺どうしを合わせて置き、どちらかで「はじめる」を押します。
+3. 自分のマレットを指やマウスで動かし、パックを相手の画面へ打ちます。先に5点取った方の勝ちです。
+4. 「←」でゲームを終えると、接続の記録（所要時間、通信の遅れと速さなど）が表示されます。
 
-- 共通app-shellを利用したモード選択・案内・エラー表示。
-- 展開済みSB3ソースと、緑の旗で状態変数を更新する起動確認スクリプト。
-- SB3と配布ページのビルド、SHA-256の記録、CI。
+アプリやアカウントは要りません。端末どうしの通信を許しているネットワークに、2台ともつないでください。来客用や学校のWi-Fiでは、端末どうしの通信が禁止されていることがあります。
 
-配布ページはTurboWarpプレイヤーを内蔵せず、起動確認用SB3のダウンロードを提供します。開発サーバーでダウンロードする際は事前にbuild:sb3を実行してください。
+ここでつないだ接続は、このページの中だけで使えます。別のアプリやSB3作品には引き継げません。
 
-## 実装予定
+## しくみ
 
-- webrtc-qrcode-pairing拡張の往復ペアリングを、統合側とカメラ側の両方の操作で通す。
-- 分割QRの表示とpart送り、受信の進捗（取得済み・必要数・未取得part）を表示する。
-- スマートフォンで撮影したAnswer画像からの読取りを確認する。専用アプリやネットワークを要求しない。
-- QR読取りの完了とWebRTC接続の成立を別の状態として表示する。
-- 取消・再試行・タイムアウトを操作でき、古いQRが新しいペアリングへ誤適用されないことを確認する。
-
-## モード
-
-- **統合側**：Offerの分割QRを表示し、持ち込まれたAnswerのQRをカメラで読み取る。
-- **カメラ側**：OfferのQRをカメラで読み取り、Answerの分割QRを画面に表示する。
-
-## 依存と責務
-
-- webrtc-qrcode-pairing：QR搬送形式、分割表示、再構成、ペアリングの進行と状態。
-- webrtc：Offer／Answerの生成・受理、ICE、接続状態。
-- zxing：カメラフレームからのQRデコード。
-- camera-source：カメラの取得・選択とフレームへのアクセス。
-
-実際の依存はpackage.jsonのturbowarp-app-shell 0.3.0のみです。上記の用途固有の接続は予定であり、未公開の初期拡張に依存しません。追加時には拡張のexact version、配布物hash、API manifest、評価順序を固定します。
+- WebRTCのOfferとAnswerをQRコードで運びます。パックの位置と得点は、サーバーを通さず、2台の間のデータチャンネルで直接やり取りします。
+- パックの動きは、それが今ある側の端末が計算します。中央の線を越えるときに、相手へ受け渡します。自分の画面での打ち返しは、通信を待ちません。
+- QRコードの分割・組み立て・検証は、[turbowarp-webrtc-qrcode-pairing](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing)の実装をそのまま使い、このリポジトリには重複して持ちません。
 
 ## 構成と開発
 
@@ -52,35 +39,22 @@ pnpm check
 pnpm dev
 ```
 
-- config/app.json：名前、モード、説明、実装予定。
-- config/feature-flags.ts：起動時固定・既定OFFの実験機能フラグ。
-- scripts/project.ts：起動確認用SB3の正本。
-- apps/main/source：ビルド時に生成する展開済みSB3ソース（Git管理対象外）。
-- src：共通シェルを利用する配布ページ。
-- public/downloads：生成SB3とrelease.json。
-- dist：配布ページとダウンロードのビルド結果。
+- `index.html`、`rear/`、`face/`：トップページと2つのつなぎ方。
+- `src/hockey.ts`：エアホッケーの計算。`src/hockey-view.ts`：描画・操作・音。`src/together.ts`：接続とのつなぎ。
+- `src/peer.ts`、`src/handshake.ts`、`src/collect.ts`など：接続とQRコードの読み取り。
+- `src/messages-ja.ts`、`src/messages-en.ts`：日本語と英語の文言。ブラウザーの言語で切り替わります。
+- `dist`：ビルド結果。`main`への反映で、GitHub Pagesに公開します。
 
-pnpm buildがproject.tsからapps/main/sourceを生成し、sb3-toolchainでSB3にします。生成ソース・生成SB3・distはGit管理対象外です。
+カメラを使うため、`localhost`以外ではHTTPSで開く必要があります。
 
-## 段階導入と受け入れ基準
+## SB3版（未実装）
 
-1. 関連GitHub Issueで既存実装の抽出対象、依存、DoD、切戻しを確定する。
-2. 用途固有の経路を既定OFFで追加し、既存側は委譲へ置き換える。
-3. 機材による統合検証で誤差・遅延・停止と復旧を記録する。
-4. 本体拡張のアルゴリズムをアプリに重複実装しない。
-
-初期雛形のDoDはpnpm check成功、SB3で緑の旗による状態更新、配布ページで説明・モード選択・SB3ダウンロードが確認できることです。カメラを使う用途機能の実機検証は未実施です。
-
-## ロールバックとタスク管理
-
-新経路はconfig/feature-flags.tsのフラグOFFで止め、移行中は旧アプリ経路と互換読取りを保持します。初期フラグをONにしても用途固有の機能は実装されません。
-
-GitHub Issuesを進捗の正本とし、start/done/blockedを記録します。本READMEはローカル草案であり、Issue投稿・push・公開は行っていません。
+同じことを行うSB3作品は、まだありません。`config/`、`scripts/project.ts`、`apps/main/source`（生成物）は、そのためのひな形です。`pnpm build`は、緑の旗で状態変数を更新するだけのSB3を作ります。予定は[Issue #1](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing-app/issues/1)にあります。
 
 ## 抽出元
 
-紙芝居アプリとrealtime-motion-capture-appから抽出した共通構成を利用しています。詳しくは[抽出記録](docs/extraction.md)を参照してください。
+接続のページは、turbowarp-webrtc-qrcode-pairingの`connection-check/`から移しました。SB3のひな形は、紙芝居アプリとrealtime-motion-capture-appから抽出した共通構成を利用しています。詳しくは[抽出記録](docs/extraction.md)を参照してください。
 
 ## ライセンス
 
-MPL-2.0。packageは初期状態ではprivateです。
+MPL-2.0。
