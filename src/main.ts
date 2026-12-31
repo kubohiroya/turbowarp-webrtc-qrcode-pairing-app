@@ -10,6 +10,7 @@ import { MessageCollector } from './collect.js';
 import { drawProgress, flash, vibrate } from './feedback.js';
 import { parseReaderLink, readerLink } from './link.js';
 import type { CheckPeer } from './peer.js';
+import { PEERS } from './protocol.js';
 import { formatRecord, type CheckRecord, type Role } from './record.js';
 import {
   CameraScanner,
@@ -310,8 +311,8 @@ async function makeCodes(
   if (!record || !peer) return '';
   const codes = await createPairingCodes(payload, {
     kind,
-    senderPeerId: kind === 'offer' ? 'show' : 'read',
-    targetPeerId: kind === 'offer' ? 'read' : 'show',
+    senderPeerId: kind === 'offer' ? PEERS.show : PEERS.read,
+    targetPeerId: kind === 'offer' ? PEERS.read : PEERS.show,
     maxVersion: record.maxVersion,
     ...(reply
       ? { replyTo: reply.header.messageId, sessionId: reply.header.sessionId }

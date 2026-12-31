@@ -277,7 +277,7 @@ function update(): void {
   go.disabled = !isSeen || ready;
   element('i-see').classList.toggle('done', sees);
   element('they-see').classList.toggle('done', isSeen);
-  if (phase === 'aligning' || lost) {
+  if (phase === 'aligning') {
     setStep(
       'aligning',
       lost ? messages.alignLost : messages.align,
@@ -348,6 +348,8 @@ async function start(): Promise<void> {
   const link = (): CheckPeer => {
     if (!handshake) throw new Error(messages.errNotStarted);
     mine.role = handshake.role;
+    // Left over from before the devices lost sight of each other.
+    peer?.close();
     peer = createCheckedPeer({
       record: mine,
       elapsed,
@@ -393,8 +395,13 @@ async function start(): Promise<void> {
       flash(element('flash'), false);
       vibrateSight(true);
     },
-    found: () => chime.hum(true),
+    found: () => {
+      chime.hum(true);
+      if (handshake?.phase === 'exchanging') update();
+    },
     gone: () => {
+      if (handshake?.phase === 'exchanging')
+        setStep('exchanging', messages.exchanging, messages.lostHelp);
       chime.hum(false);
       vibrateSight(false);
     },
@@ -416,8 +423,8 @@ async function start(): Promise<void> {
       if (!handshake.sees) drawOutline(undefined);
       wasLost = handshake.lost;
       update();
+      clearTimeout(connectTimer);
       if (handshake.phase === 'connecting') {
-        clearTimeout(connectTimer);
         connectTimer = setTimeout(
           () => fail(new Error(messages.errTimeout(CONNECT_TIMEOUT_MS / 1000))),
           CONNECT_TIMEOUT_MS,
@@ -449,7 +456,6 @@ async function start(): Promise<void> {
         mine.times.codeRead = elapsed();
       }
     },
-    onRestart: () => void start(),
     onError: (error) => {
       if (current === attempt) fail(error);
     },

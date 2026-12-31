@@ -1,5 +1,7 @@
+import { FACE_ADDRESS, FACING, PAGE_FACE_ADDRESS } from './protocol.js';
+
 /**
- * How far a device is with the one it names: does not see it now, sees it, asks it to start, has started.
+ * How far a device is with the one it names: does not see it, sees it, asks it to start, has started.
  */
 export const SIGHT = { none: 0, sees: 1, ready: 2, started: 3 } as const;
 export type Sight = (typeof SIGHT)[keyof typeof SIGHT];
@@ -10,16 +12,18 @@ export interface FaceStatus {
   readonly from: string;
   /** The device it has recognised, if any. */
   readonly to: string;
-  /** The codes of the other device's message it has read, one bit each. */
-  readonly got: number;
   readonly sight: Sight;
 }
 
-const PREFIX = 'TWFACE';
-const ID = /^[0-9A-F]{8}$/u;
+const ID = /^[1-9][0-9]{5}$/u;
+const WORD = new RegExp(
+  `^${FACING}([1-9][0-9]{5})([1-9][0-9]{5})([1-3])$`,
+  'u',
+);
 
 export function newFaceId(): string {
-  return crypto.randomUUID().slice(0, 8).toUpperCase();
+  const [random = 0] = crypto.getRandomValues(new Uint32Array(1));
+  return String(100_000 + (random % 900_000));
 }
 
 /**
@@ -27,15 +31,9 @@ export function newFaceId(): string {
  * After that it is a short word, which makes a coarser code.
  */
 export function formatStatus(status: FaceStatus, page: string): string {
-  if (status.to)
-    return [
-      PREFIX,
-      status.from,
-      status.to,
-      status.got.toString(16).toUpperCase(),
-      status.sight,
-    ].join(':');
-  return `${address(page)}#${status.from}`;
+  return status.to && status.sight
+    ? `${FACING}${status.from}${status.to}${status.sight}`
+    : `${address(page)}#${status.from}`;
 }
 
 /** The same for every way of writing the address of the page. */
@@ -48,21 +46,12 @@ export function parseStatus(
   text: string,
   page: string,
 ): FaceStatus | undefined {
-  const [prefix, from = '', to = '', got = '', sight = ''] = text.split(':');
-  if (prefix === PREFIX) {
-    if (
-      !ID.test(from) ||
-      !ID.test(to) ||
-      !/^[0-9A-F]{1,8}$/u.test(got) ||
-      !/^[0-3]$/u.test(sight)
-    )
-      return undefined;
-    return { from, to, got: parseInt(got, 16), sight: Number(sight) as Sight };
-  }
-  const cut = text.lastIndexOf('#');
-  if (cut < 0 || text.slice(0, cut) !== address(page)) return undefined;
-  const id = text.slice(cut + 1);
-  return ID.test(id)
-    ? { from: id, to: '', got: 0, sight: SIGHT.none }
+  const [, from, to, sight] = WORD.exec(text) ?? [];
+  if (from && to) return { from, to, sight: Number(sight) as Sight };
+  const [place = '', id = '', more] = text.split('#');
+  return more === undefined &&
+    ID.test(id) &&
+    [address(page), PAGE_FACE_ADDRESS, FACE_ADDRESS].includes(place)
+    ? { from: id, to: '', sight: SIGHT.none }
     : undefined;
 }

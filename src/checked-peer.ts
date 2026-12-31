@@ -1,6 +1,6 @@
-import { LEAD_MS } from './chime.js';
 import type { GameMessage } from './hockey.js';
 import { CheckPeer } from './peer.js';
+import { CHIME } from './protocol.js';
 import type { CheckRecord } from './record.js';
 import { messages } from './i18n.js';
 
@@ -10,7 +10,7 @@ export interface CheckedPeerOptions {
   /** False once the attempt is over, after which nothing more is reported. */
   current(): boolean;
   onOpen(): void;
-  /** Both directions were measured. The connection stays open for what the two do next. */
+  /** The way there and back was measured. The connection stays open for what the two do next. */
   onMeasured(): void;
   onChime(inMs: number): void;
   onGame(message: GameMessage): void;
@@ -20,25 +20,19 @@ export interface CheckedPeerOptions {
   onFail(error: unknown): void;
 }
 
-/** A connection that measures itself in both directions as soon as it is up, and fills in the record. */
+/** A connection that measures itself as soon as it is up, and fills in the record. */
 export function createCheckedPeer(options: CheckedPeerOptions): CheckPeer {
   const { record } = options;
-  let measured = false;
-  const complete = (): void => {
-    if (!options.current() || !record.sent || !record.peerSent) return;
+  const measure = async (): Promise<void> => {
+    record.sent = await peer.measure();
+    if (!options.current()) return;
     record.times.finished = options.elapsed();
     // One device gives the word, so that both ring at the same moment.
     if (record.role === 'show') {
-      peer.announceChime(LEAD_MS);
-      options.onChime(LEAD_MS);
+      peer.say({ g: CHIME });
+      options.onChime(record.sent.rttMedian / 2);
     }
     options.onMeasured();
-  };
-  const measure = async (): Promise<void> => {
-    if (measured) return;
-    measured = true;
-    record.sent = await peer.measure();
-    complete();
   };
   const peer: CheckPeer = new CheckPeer(record.ice, {
     onOpen: () => {
@@ -50,21 +44,10 @@ export function createCheckedPeer(options: CheckedPeerOptions): CheckPeer {
         if (pair) record.selectedPair = pair;
         options.onUpdate();
       });
-      // One side at a time, so that the two measurements do not slow each other.
-      if (record.role === 'show') void measure().catch(options.onFail);
+      void measure().catch(options.onFail);
     },
-    onHello: (userAgent) => {
-      record.peerUserAgent = userAgent;
-      options.onUpdate();
-    },
-    onPeerResult: (speed) => {
-      if (!options.current()) return;
-      record.peerSent = speed;
-      if (record.role === 'read') void measure().catch(options.onFail);
-      complete();
-    },
-    onChime: (inMs) => {
-      if (options.current()) options.onChime(inMs);
+    onChime: () => {
+      if (options.current()) options.onChime(0);
     },
     onGame: (message) => {
       if (options.current()) options.onGame(message);

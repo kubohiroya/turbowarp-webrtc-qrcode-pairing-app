@@ -6,4 +6,4 @@ minimumReleaseAgeExclude:
   - vite@8.4.0
   - '@kubohiroya/turbowarp-extension-loader@0.18.1'
   - '@kubohiroya/turbowarp-sb3-save-format@0.8.1'
-  - '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.8.2'
+  - '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.9.0'

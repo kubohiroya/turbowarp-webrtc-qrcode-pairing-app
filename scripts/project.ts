@@ -52,8 +52,20 @@ import {
   type Input,
   type Script,
 } from './sb3/blocks.ts';
+import { connectedNotes } from '../src/notes.ts';
 import { ROUND_SECONDS } from '../src/shepard.ts';
 import { GONE_MS, START_MS } from '../src/sight.ts';
+import {
+  CHIME,
+  FACE_ADDRESS,
+  FACING,
+  GAME,
+  GIVE_UP_MS,
+  LOST_MS,
+  PAGE_FACE_ADDRESS,
+  PEERS,
+  TURN_MS,
+} from '../src/protocol.ts';
 import { shepard, wav, type Tone } from './sb3/sounds.ts';
 import { LANGUAGES, words, type Language } from './sb3/words.ts';
 
@@ -65,12 +77,10 @@ export interface Variant {
 export const READER_ADDRESS =
   'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/plus/a/';
 
-/** What a device shows that looks for another one, so that any camera app can open the project. */
-export const FACE_ADDRESS =
-  'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/plus/face/';
 /** Seconds without the other code after which it is out of sight, and after which connecting is given up. */
 const GONE = GONE_MS / 1000;
-const LOST = 6;
+const LOST = LOST_MS / 1000;
+const GIVE_UP = GIVE_UP_MS / 1000;
 
 const PAIRING = 'kubohiroyawebrtcqrcodepairing';
 const WEBRTC = 'kubohiroyawebrtc';
@@ -86,6 +96,14 @@ const pairing = (opcode: string, inputs: Record<string, Input> = session) =>
   block(`${PAIRING}_${opcode}`, inputs);
 const rtc = (opcode: string, inputs: Record<string, Input> = {}) =>
   block(`${WEBRTC}_${opcode}`, inputs);
+/** Something about the game, to the other device. */
+const say = (words: Input): Block =>
+  rtc('broadcastNetworkMessage', {
+    MESSAGE: GAME,
+    PAYLOAD: words,
+    CHANNEL: GAME,
+    PEER: '*',
+  });
 const theCamera = { CAMERA_ID: 'default' };
 const camera = (opcode: string, inputs: Record<string, Input> = {}) =>
   block(`${CAMERA}_${opcode}`, { ...theCamera, ...inputs });
@@ -189,7 +207,7 @@ const turnCamera: Block[] = [
   camera('startSharedCamera', {
     DEVICE_ID: anyCamera('cameraDeviceIdAt', { INDEX: x`カメラ番号` }),
   }),
-  given(x`not ${cameraRuns}`, camera('startSharedCamera', { DEVICE_ID: '' })),
+  given(x`not ${cameraRuns}`, camera('startRequestedSharedCamera')),
 ];
 const isScreen = (...names: string[]): Input =>
   names
@@ -205,8 +223,8 @@ function stageScripts(): Script[] {
     [
       pairing('cancelPairing', { SESSION: 'show' }),
       pairing('cancelPairing', { SESSION: 'read' }),
-      rtc('closePeer', { PEER: 'one' }),
-      rtc('closePeer', { PEER: 'two' }),
+      rtc('closePeer', { PEER: PEERS.show }),
+      rtc('closePeer', { PEER: PEERS.read }),
       rtc('clearMessages'),
       camera('hideCameraPreview'),
       camera('stopSharedCamera'),
@@ -218,7 +236,8 @@ function stageScripts(): Script[] {
     '名前に %s か %s とあるカメラを始める',
     ['英語', '日本語'],
     [
-      camera('startSharedCamera', { DEVICE_ID: '' }),
+      // In the size that the address of the page asks for.
+      camera('startRequestedSharedCamera'),
       anyCamera('refreshCameraDevices'),
       set('カメラ番号', 0),
       set('番号', 1),
@@ -273,10 +292,21 @@ function stageScripts(): Script[] {
           camera('hideCameraPreview'),
           camera('stopSharedCamera'),
           set('相手', pairing('pairingRemotePeer')),
-          play('connected'),
-          buzz('0.12, 0.06, 0.12, 0.06, 0.12, 0.06, 0.24'),
           rtc('syncClock', { PEER: x`相手` }),
           set('遅れ', x`${rtc('clockRoundTrip', { PEER: x`相手` })} / 2000000`),
+          // The two play one chord together. The one that showed its codes first gives the word.
+          either(
+            x`役 = 1`,
+            [say(`|${CHIME}|`), wait(x`遅れ`)],
+            [
+              set('期限', x`${timer} + 3`),
+              waitUntil(
+                x`${condition(`${WEBRTC}_hasMessages`)} or ${timer} > 期限`,
+              ),
+            ],
+          ),
+          either(x`役 = 1`, [play('connected 1')], [play('connected 2')]),
+          buzz('0.12, 0.06, 0.12, 0.06, 0.12, 0.06, 0.24'),
           ...openScreen('台'),
           ...showCard('はじめ'),
         ],
@@ -293,19 +323,24 @@ function stageScripts(): Script[] {
       [start],
     ),
   ];
+  // The pairing blocks keep every session until the project is closed, and no more than eight,
+  // so the names are always the same two.
   const offer = startSession(
     'show',
     1,
     pairing('startOfferPairing', {
       SESSION: 'show',
-      LOCAL_PEER: 'one',
-      REMOTE_PEER: 'two',
+      LOCAL_PEER: PEERS.show,
+      REMOTE_PEER: PEERS.read,
     }),
   );
   const answer = startSession(
     'read',
     2,
-    pairing('startAnswerPairing', { SESSION: 'read', LOCAL_PEER: 'two' }),
+    pairing('startAnswerPairing', {
+      SESSION: 'read',
+      LOCAL_PEER: PEERS.read,
+    }),
   );
   const backdrop = (name: Input): Block =>
     block('looks_switchbackdropto', {
@@ -497,7 +532,7 @@ const codeScripts: Script[] = [
     ],
   },
   {
-    note: '接続に使うQRコードは何枚かに分かれています。0.7秒ごとに次の1枚に替えます。',
+    note: '接続に使うQRコードは何枚かに分かれています。0.35秒ごとに次の1枚に替えます。',
     blocks: [
       when('QRを見せる'),
       until(
@@ -507,7 +542,7 @@ const codeScripts: Script[] = [
         measure.call(),
         block('looks_setsizeto', { SIZE: x`${art.CODE} / 語 * 100` }),
         show,
-        wait(0.7),
+        wait(TURN_MS / 1000),
       ),
       hide,
       pairing('endPairingQrDisplay'),
@@ -595,16 +630,7 @@ const backScripts: Script[] = [
     note: '1つ前の画面に戻ります。台では、相手にやめることを伝えてから戻ります。',
     blocks: [
       whenClicked,
-      given(
-        isScreen('台'),
-        rtc('broadcastNetworkMessage', {
-          MESSAGE: 'hockey',
-          PAYLOAD: '|bye|',
-          CHANNEL: 'hockey',
-          PEER: '*',
-        }),
-        wait(0.2),
-      ),
+      given(isScreen('台'), say('|bye|'), wait(0.2)),
       either(isScreen('3'), openScreen('2'), [
         either(isScreen('B'), openScreen('A'), [
           either(
@@ -675,8 +701,9 @@ const cameraScripts: Script[] = [
  * `TWAH`, the own number, the number of the device in sight, and how far this one is:
  * 1 sees the other, 2 wants to start, 3 has started. Without anyone in sight it is the address.
  */
-const FACING = 'TWAH';
 const isPaired = condition(`${PAIRING}_isPairingConnected`, session);
+/** Everything was read. The connection needs no more codes, so losing sight of the other device does not matter. */
+const isWhole = x`${isPaired} or ${pairing('pairingPhase')} = 'answer-received' or ${pairing('pairingPhase')} = 'connecting'`;
 const facingScreens = isScreen('合わせる', 'つなぐ');
 
 const statusScripts: Script[] = [
@@ -779,9 +806,14 @@ function watchScripts(): Script[] {
       set('読めた宛先', 0),
       set('読めた状態', 4),
       either(
-        contains(x`#文`, FACE_ADDRESS + '#'),
+        x`${contains(x`#文`, FACE_ADDRESS + '#')} or ${contains(x`#文`, PAGE_FACE_ADDRESS + '#')}`,
         [
-          six.call(FACE_ADDRESS.length + 2, x`#文`),
+          // The page shows its own address, which is shorter.
+          either(
+            contains(x`#文`, FACE_ADDRESS + '#'),
+            [six.call(FACE_ADDRESS.length + 2, x`#文`)],
+            [six.call(PAGE_FACE_ADDRESS.length + 2, x`#文`)],
+          ),
           set('読めた番号', x`語`),
           set('読めた状態', 0),
         ],
@@ -841,11 +873,23 @@ function watchScripts(): Script[] {
           ),
         ],
         [
-          seen.call(),
-          given(
-            // The other device has gone back to looking for this one.
-            x`読めた番号 = 相手の番号 and 読めた状態 < 2`,
-            ...openScreen('合わせる'),
+          either(
+            x`読めた状態 = 4 or 読めた番号 = 相手の番号`,
+            [
+              seen.call(),
+              given(
+                // The other device has gone back to looking for this one.
+                x`読めた状態 < 2`,
+                ...openScreen('合わせる'),
+              ),
+            ],
+            [
+              given(
+                // It may have begun anew, under another number.
+                x`読めた状態 = 0 and ${timer} - 見えた時刻 > ${LOST} and not ${isWhole}`,
+                ...openScreen('合わせる'),
+              ),
+            ],
           ),
         ],
       ),
@@ -898,12 +942,18 @@ function watchScripts(): Script[] {
             buzz('0.07, 0.11, 0.07'),
           ),
           given(
-            x`${isScreen('つなぐ')} and 見える = 0 and ${timer} - 見えた時刻 > ${LOST} and not ${isPaired}`,
+            x`${isScreen('つなぐ')} and 見える = 0 and ${timer} - 見えた時刻 > ${GIVE_UP} and not ${isWhole}`,
             ...openScreen('合わせる'),
           ),
           either(
             isScreen('つなぐ'),
-            [costume(x`言語 & '-つなぐ'`)],
+            [
+              either(
+                x`見える = 1 or ${isWhole}`,
+                [costume(x`言語 & '-つなぐ'`)],
+                [costume(x`言語 & '-見える0'`)],
+              ),
+            ],
             [
               either(
                 x`見られている = 0`,
@@ -993,14 +1043,7 @@ function puckScripts(): Script[] {
   const tell = define(
     '相手に伝える %s %s %s %s %s',
     ['種類', 'a', 'b', 'c', 'd'],
-    [
-      rtc('broadcastNetworkMessage', {
-        MESSAGE: 'hockey',
-        PAYLOAD: x`'|' & #種類 & '|' & #a & '|' & #b & '|' & #c & '|' & #d & '|'`,
-        CHANNEL: 'hockey',
-        PEER: '*',
-      }),
-    ],
+    [say(x`'|' & #種類 & '|' & #a & '|' & #b & '|' & #c & '|' & #d & '|'`)],
     true,
   );
   const tellPuck = (kind: string): Block =>
@@ -1550,7 +1593,8 @@ export function createProject({ first }: Variant): Built {
   );
   const { blocks, comments } = compile(stageScripts(), known);
   const config = {
-    framerate: 60,
+    // In step with the display. A pace of its own drifts against it, and some devices slow such a timer down.
+    framerate: 0,
     width: art.STAGE.width,
     height: art.STAGE.height,
   };
@@ -1593,12 +1637,8 @@ export function createProject({ first }: Variant): Built {
         { pitch: 659.26, seconds: 1 },
         { pitch: 783.99, seconds: 1 },
       ]),
-      sound('connected', [
-        { pitch: 523.25, seconds: 1.6 },
-        { pitch: 659.26, seconds: 1.6, at: 0.08 },
-        { pitch: 783.99, seconds: 1.6, at: 0.16 },
-        { pitch: 1046.5, seconds: 1.6, at: 0.24 },
-      ]),
+      sound('connected 1', connectedNotes('show')),
+      sound('connected 2', connectedNotes('read')),
     ],
     volume: 100,
     layerOrder: 0,

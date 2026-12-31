@@ -183,7 +183,6 @@ export const en: Messages = {
     mode: 'Mode',
     role: 'Role of this device',
     device: 'This device',
-    peer: 'Other device',
     network: 'Network',
     camera: 'Camera',
     vibration: 'Vibration',
@@ -206,8 +205,7 @@ export const en: Messages = {
     reading: 'From the first code to the last',
     connected: 'Until connected',
     finished: 'Until the check was done',
-    sent: 'Sending from this device',
-    peerSent: 'Sending from the other',
+    sent: 'Round trip of a message',
     note: 'Notes',
     yes: 'yes',
     no: 'no',
@@ -234,7 +232,7 @@ export const en: Messages = {
     began: (seconds: string, attempt: number, byLink: boolean): string =>
       `${seconds} s after the page was opened, attempt ${attempt}${byLink ? ' (opened from the code of the other)' : ''}`,
     seconds: (value: string): string => `${value} s`,
-    speed: (median: string, worst: string, rate: string): string =>
-      `successful (round trip: median ${median} ms, worst ${worst} ms; ${rate} MB/s)`,
+    speed: (median: string, worst: string): string =>
+      `median ${median} ms, worst ${worst} ms`,
   },
 };

@@ -22,18 +22,10 @@ export class MessageCollector {
 
   private readonly kind: QrMessageKind;
   private readonly replyTo: string;
-  /** Where every device has its own ID, only codes from and to these belong here. */
-  private readonly peers:
-    { readonly from: string; readonly to: string } | undefined;
 
-  public constructor(
-    kind: QrMessageKind,
-    replyTo = '',
-    peers?: { readonly from: string; readonly to: string },
-  ) {
+  public constructor(kind: QrMessageKind, replyTo = '') {
     this.kind = kind;
     this.replyTo = replyTo;
-    this.peers = peers;
   }
 
   public get progress(): {
@@ -70,14 +62,9 @@ export class MessageCollector {
         this.assembler.add(part);
       }
       const header = this.assembler.header();
-      const other =
-        header &&
-        this.peers &&
-        (header.senderPeerId !== this.peers.from ||
-          header.targetPeerId !== this.peers.to);
       if (
         header &&
-        (other || header.kind !== this.kind || header.replyTo !== this.replyTo)
+        (header.kind !== this.kind || header.replyTo !== this.replyTo)
       ) {
         this.assembler.clear();
         return undefined;
