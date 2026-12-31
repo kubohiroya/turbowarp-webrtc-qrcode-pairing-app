@@ -89,6 +89,24 @@ const ZXING = 'kubohiroyazxing';
 const DISPLAY = 'kubohiroyaqrdisplay';
 const VIBRATION = 'pwldevvibration';
 const TEMPORARY = 'lmsTempVars2';
+const WINDOW = 'cubesterWindowControls';
+const RUNTIME = 'runtimeoptions';
+
+/** Face to face, the stage takes the shape of the window: this high, and at most this wide. */
+const TALL = 720;
+const WIDEST = 1600;
+/** From this width on, the code is larger with the texts beside it than with the texts below it. */
+const BESIDE = 1172;
+/** What the browser and the player take from the height of the window, in pixels: on a computer, and on a phone. The blocks only know the outer height, so these are estimates. */
+const ABOVE_STAGE = { wide: 135, tall: 230 } as const;
+/** A window narrower than this is on a phone. */
+const PHONE_BELOW = 500;
+/**
+ * How wide a phone is, about 65 mm, in the pixels of a larger screen. A larger code would keep the
+ * devices apart, too far for the small code on the phone to be read.
+ */
+const PHONE_WIDTH = 333;
+const CODE_SIZE = { least: 10, most: 100, step: 10 } as const;
 
 // The blocks of the extensions.
 const session = { SESSION: x`セッション` };
@@ -141,6 +159,25 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   読めた番号: 0,
   読めた宛先: 0,
   読めた状態: 0,
+  // How the codes stand on the stage.
+  ステージの幅: art.STAGE.width,
+  ステージの高さ: art.STAGE.height,
+  文字のX: 0,
+  文字のY: 0,
+  上のボタンのY: 249,
+  QRの左: 0,
+  QRの右: 0,
+  QRの上: 0,
+  QRの下: 0,
+  QRの最大: art.CODE,
+  QRの大きさ: 100,
+  QRのX: 0,
+  QRのY: 82,
+  QRの幅: art.CODE,
+  QRの大きさを変えた: 0,
+  QRを動かした: 0,
+  ずれX: 0,
+  ずれY: 0,
   // The game.
   カード: '',
   相手: '',
@@ -180,6 +217,7 @@ const LISTS = ['受信'];
 const MESSAGES = [
   '画面が変わった',
   'QRを見せる',
+  '並べる',
   '読み取りを見守る',
   '台を出す',
   '数える',
@@ -213,6 +251,12 @@ const isScreen = (...names: string[]): Input =>
   names
     .map((name) => x`画面 = ${name}`)
     .reduce((one, other) => x`${one} or ${other}`);
+
+const facingScreens = isScreen('合わせる', 'つなぐ');
+/** Moves a sprite along with the texts while the stage has the shape of the window. */
+const alongTexts = (toX: Input, toY: Input): Script => ({
+  blocks: [when('並べる'), given(facingScreens, go(toX, toY))],
+});
 
 // ---------------------------------------------------------------- Stage: from screen to screen
 
@@ -260,6 +304,84 @@ function stageScripts(): Script[] {
     startCamera.call('back', '背面'),
     given(cameraRuns, showPreview),
   ];
+  const { width, height } = art.STAGE;
+  const windowW = block(`${WINDOW}_windowW`);
+  const windowH = block(`${WINDOW}_windowH`);
+  const layOut = define(
+    '画面の形に合わせて並べる',
+    [],
+    [
+      set('ステージの幅', width),
+      set('ステージの高さ', height),
+      set('文字のX', 0),
+      set('文字のY', 0),
+      set('上のボタンのY', 249),
+      set('QRの左', -180),
+      set('QRの右', 144),
+      set('QRの上', 226),
+      set('QRの下', -62),
+      given(
+        facingScreens,
+        set('ステージの高さ', TALL),
+        set(
+          'ステージの幅',
+          x`floor(${windowW} / (${windowH} - ${ABOVE_STAGE.wide}) * ${TALL})`,
+        ),
+        given(x`ステージの幅 > ${WIDEST}`, set('ステージの幅', WIDEST)),
+        given(x`ステージの幅 < ${width}`, set('ステージの幅', width)),
+        given(
+          x`ステージの幅 = ${width}`,
+          set(
+            'ステージの高さ',
+            x`floor((${windowH} - ${ABOVE_STAGE.tall}) / ${windowW} * ${width})`,
+          ),
+          given(x`ステージの高さ < ${height}`, set('ステージの高さ', height)),
+          given(x`ステージの高さ > ${TALL}`, set('ステージの高さ', TALL)),
+        ),
+        set('文字のY', x`(${height} - ステージの高さ) / 2`),
+        // At the top, close to the camera, with nothing above it.
+        set('QRの上', x`ステージの高さ / 2`),
+        either(
+          x`ステージの幅 < ${BESIDE}`,
+          [
+            set('上のボタンのY', x`文字のY - 42`),
+            set('QRの左', x`0 - ステージの幅 / 2`),
+            set('QRの下', x`文字のY - 21`),
+          ],
+          [
+            set('文字のX', x`${width / 2} - ステージの幅 / 2`),
+            set('上のボタンのY', x`ステージの高さ / 2 - 21`),
+            set('QRの左', x`文字のX + 172`),
+            set('QRの下', x`0 - ステージの高さ / 2`),
+          ],
+        ),
+        set('QRの右', x`0 - QRの左`),
+      ),
+      set('QRの最大', x`QRの右 - QRの左`),
+      given(x`QRの上 - QRの下 < QRの最大`, set('QRの最大', x`QRの上 - QRの下`)),
+      given(
+        x`QRの大きさを変えた = 0`,
+        set('QRの大きさ', CODE_SIZE.most),
+        given(
+          x`${facingScreens} and not (${windowW} < ${PHONE_BELOW})`,
+          set(
+            'QRの大きさ',
+            x`${PHONE_WIDTH * 100} * ステージの高さ / (${windowH} - ${ABOVE_STAGE.wide}) / QRの最大`,
+          ),
+        ),
+      ),
+      given(x`QRを動かした = 0`, set('QRのX', 0), set('QRのY', x`QRの上`)),
+      given(
+        x`not (${block(`${RUNTIME}_getDimension`, { dimension: menu(`${RUNTIME}_menu_dimension`, 'dimension', 'width') })} = ステージの幅 and ${block(`${RUNTIME}_getDimension`, { dimension: menu(`${RUNTIME}_menu_dimension`, 'dimension', 'height') })} = ステージの高さ)`,
+        block(`${RUNTIME}_setDimensions`, {
+          width: x`ステージの幅`,
+          height: x`ステージの高さ`,
+        }),
+      ),
+      send('並べる'),
+    ],
+    true,
+  );
   const read = define(
     '相手のQRコードを読む',
     [],
@@ -358,6 +480,9 @@ function stageScripts(): Script[] {
           '自分の番号',
           block('operator_random', { FROM: 100000, TO: 999999 }),
         ),
+        set('QRの大きさ', CODE_SIZE.most),
+        set('QRの大きさを変えた', 0),
+        set('QRを動かした', 0),
         set('言語', 'en'),
         given(
           x`${contains(block('translate_getViewerLanguage'), 'ja')} or ${contains(block('translate_getViewerLanguage'), '日本')}`,
@@ -371,6 +496,7 @@ function stageScripts(): Script[] {
       blocks: [
         when('画面が変わった'),
         backdrop('白'),
+        layOut.call(),
         block('data_hidevariable', {}, { VARIABLE: '読み取り' }),
         given(
           isScreen('1', '2', 'A', '向かい合わせ', '合わせる', '失敗'),
@@ -427,6 +553,10 @@ function stageScripts(): Script[] {
     {
       blocks: startCamera.script,
       note: '名前に「back」や「背面」などとあるカメラを選びます。なければ、ブラウザーが選んだカメラを使います。',
+    },
+    {
+      blocks: layOut.script,
+      note: '向かい合わせの間は、ステージをブラウザーの画面の形に広げ、QRコードを左右の中央に、上端に揃えて見せます。スマートフォンより大きい画面では、近づけたまま互いに読めるように、スマートフォンの幅とほぼ同じ大きさで始めます。説明は、横長の画面では左に、縦長の画面では下に置きます。',
     },
     { blocks: read.script },
     {
@@ -516,17 +646,96 @@ const measure = define(
   ],
   true,
 );
+/** Keeps the code off the buttons and the texts. Both sprites that show one have it, so that they stay together. */
+function placing(size: Input): {
+  call: () => Block;
+  scripts: readonly Script[];
+} {
+  const half = x`QRの最大 * QRの大きさ / 200`;
+  const place = define(
+    'QRコードを置く',
+    [],
+    [
+      given(
+        x`QRの大きさ < ${CODE_SIZE.least}`,
+        set('QRの大きさ', CODE_SIZE.least),
+      ),
+      given(
+        x`QRの大きさ > ${CODE_SIZE.most}`,
+        set('QRの大きさ', CODE_SIZE.most),
+      ),
+      given(x`QRのX < QRの左 + ${half}`, set('QRのX', x`QRの左 + ${half}`)),
+      given(x`QRのX > QRの右 - ${half}`, set('QRのX', x`QRの右 - ${half}`)),
+      given(x`QRのY < QRの下 + ${half}`, set('QRのY', x`QRの下 + ${half}`)),
+      given(x`QRのY > QRの上 - ${half}`, set('QRのY', x`QRの上 - ${half}`)),
+      block('looks_setsizeto', { SIZE: size }),
+      go(x`QRのX`, x`QRのY`),
+    ],
+    true,
+  );
+  return {
+    call: place.call,
+    scripts: [
+      {
+        note: 'QRコードは、ドラッグで動かせます。',
+        blocks: [
+          whenClicked,
+          set('QRを動かした', 1),
+          set('ずれX', x`QRのX - ${block('sensing_mousex')}`),
+          set('ずれY', x`QRのY - ${block('sensing_mousey')}`),
+          until(
+            x`not ${condition('sensing_mousedown')}`,
+            set('QRのX', x`${block('sensing_mousex')} + ずれX`),
+            set('QRのY', x`${block('sensing_mousey')} + ずれY`),
+            place.call(),
+          ),
+          send('並べる'),
+        ],
+      },
+      { blocks: [when('並べる'), place.call()] },
+      {
+        blocks: place.script,
+        note: 'ボタンや説明に重ならない範囲に収めます。',
+      },
+    ],
+  };
+}
+const codePlace = placing(x`QRの最大 / QRの幅 * QRの大きさ`);
+const statusPlace = placing(
+  x`QRの最大 / ${block(`${DISPLAY}_qrCodeSize`)} * QRの大きさ`,
+);
+
+const sizeScripts = (side: number, y: number): Script[] => [
+  alongTexts(x`文字のX + ${131 + side * 19}`, x`文字のY - 86`),
+  {
+    blocks: [
+      when('画面が変わった'),
+      go(162, y),
+      either(isScreen('1', '2', 'B', '合わせる', 'つなぐ'), [show], [hide]),
+    ],
+  },
+  {
+    note: 'QRコードの大きさを変えます。',
+    blocks: [
+      whenClicked,
+      set('QRの大きさを変えた', 1),
+      change('QRの大きさ', side * CODE_SIZE.step),
+      send('並べる'),
+    ],
+  },
+];
+
 const codeScripts: Script[] = [
   {
     note: '画面①では、相手がこの作品を開くためのQRコードを見せます。',
     blocks: [
       when('画面が変わった'),
       hide,
-      go(0, 82),
       given(
         isScreen('1'),
         costume('address'),
-        block('looks_setsizeto', { SIZE: 100 }),
+        set('QRの幅', art.CODE),
+        codePlace.call(),
         show,
       ),
     ],
@@ -540,7 +749,8 @@ const codeScripts: Script[] = [
         x`not (${isScreen('2', 'B', 'つなぐ')}) or ${pairing('pairingQrPartCount')} = 0`,
         pairing('showNextPairingQrPart'),
         measure.call(),
-        block('looks_setsizeto', { SIZE: x`${art.CODE} / 語 * 100` }),
+        set('QRの幅', x`語`),
+        codePlace.call(),
         show,
         wait(TURN_MS / 1000),
       ),
@@ -552,9 +762,11 @@ const codeScripts: Script[] = [
     blocks: measure.script,
     note: 'QRコードの絵（SVG）の始めにある幅を読み、いつも同じ大きさで見せます。',
   },
+  ...codePlace.scripts,
 ];
 
 const buttonScripts: Script[] = [
+  alongTexts(x`文字のX`, x`文字のY - 242`),
   {
     note: '画面①②、向かい合わせの始め、失敗のあとでは、次に進むボタンです。',
     blocks: [
@@ -626,6 +838,7 @@ const backScripts: Script[] = [
       either(isScreen('1', '向かい合わせ'), [hide], [show]),
     ],
   },
+  alongTexts(x`文字のX - 150`, x`上のボタンのY`),
   {
     note: '1つ前の画面に戻ります。台では、相手にやめることを伝えてから戻ります。',
     blocks: [
@@ -678,7 +891,7 @@ const cameraScripts: Script[] = [
   {
     blocks: [
       when('見張る'),
-      go(100, 249),
+      go(x`文字のX + 100`, x`上のボタンのY`),
       given(x`${anyCamera('cameraDeviceCount')} > 1`, costume(x`言語`), show),
     ],
   },
@@ -704,7 +917,6 @@ const cameraScripts: Script[] = [
 const isPaired = condition(`${PAIRING}_isPairingConnected`, session);
 /** Everything was read. The connection needs no more codes, so losing sight of the other device does not matter. */
 const isWhole = x`${isPaired} or ${pairing('pairingPhase')} = 'answer-received' or ${pairing('pairingPhase')} = 'connecting'`;
-const facingScreens = isScreen('合わせる', 'つなぐ');
 
 const statusScripts: Script[] = [
   {
@@ -713,7 +925,6 @@ const statusScripts: Script[] = [
       when('画面が変わった'),
       block(`${DISPLAY}_hideQrCode`),
       hide,
-      go(0, 82),
       set('見せている', ''),
       until(
         x`not (${facingScreens})`,
@@ -750,6 +961,7 @@ const statusScripts: Script[] = [
                 SIZE: art.CODE,
               }),
             ),
+            statusPlace.call(),
             show,
           ],
         ),
@@ -758,6 +970,7 @@ const statusScripts: Script[] = [
       hide,
     ],
   },
+  ...statusPlace.scripts,
 ];
 
 function watchScripts(): Script[] {
@@ -930,7 +1143,7 @@ function watchScripts(): Script[] {
       note: '相手のQRコードが見えなくなったら、2回続けて振動して、あとは黙ります。',
       blocks: [
         when('見張る'),
-        go(0, 0),
+        go(x`文字のX`, x`文字のY`),
         until(
           x`not (${facingScreens})`,
           given(
@@ -1020,7 +1233,7 @@ const frameScripts: Script[] = [
   {
     blocks: [
       when('枠を光らせる'),
-      go(0, 0),
+      go(x`文字のX`, x`文字のY`),
       block('looks_cleargraphiceffects'),
       show,
       wait(0.07),
@@ -1695,6 +1908,8 @@ export function createProject({ first }: Variant): Built {
     sprite('QRコード', codeScripts, [
       picture('address', art.address(READER_ADDRESS)),
     ]),
+    sprite('大きく', sizeScripts(1, -8), [picture('＋', art.corner('＋', 32))]),
+    sprite('小さく', sizeScripts(-1, -46), [picture('−', art.corner('−', 32))]),
     sprite('得点（自分）', scoreScripts('自分の点', -140, true), digits),
     sprite('得点（相手）', scoreScripts('相手の点', 140, false), digits),
     sprite('矢印', arrowScripts, [picture('arrow', art.arrow)]),
@@ -1816,6 +2031,8 @@ export function createProject({ first }: Variant): Built {
         'translate',
         TEMPORARY,
         VIBRATION,
+        WINDOW,
+        RUNTIME,
         WEBRTC,
         CAMERA,
         ZXING,
