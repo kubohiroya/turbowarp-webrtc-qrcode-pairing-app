@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatStatus, parseStatus, SIGHT } from '../src/face-status.js';
+import { FACE_ADDRESS, PAGE_FACE_ADDRESS } from '../src/protocol.js';
 import {
   FaceHandshake,
   type FaceOptions,
@@ -12,6 +13,7 @@ const PAGE = 'https://example.org/check/face/index.html';
 class Device {
   public screen: Shown | undefined;
   public readonly events: string[] = [];
+  public offers = 0;
   public readonly handshake: FaceHandshake;
 
   public constructor(
@@ -24,19 +26,21 @@ class Device {
       {
         page: PAGE,
         maxVersion: 6,
-        createOffer: async () => `offer ${payload}`,
+        createOffer: async () => {
+          this.offers += 1;
+          return `offer ${payload}`;
+        },
         acceptOffer: async (offer) => {
-          this.events.push(`took ${offer.slice(0, 14)}`);
+          this.events.push(`took ${offer.slice(0, 12)}`);
           return `answer ${payload}`;
         },
         acceptAnswer: async (answer) =>
-          void this.events.push(`took ${answer.slice(0, 15)}`),
+          void this.events.push(`took ${answer.slice(0, 13)}`),
         show: (shown) => (this.screen = shown),
         onChange: () => undefined,
         onCodes: () => undefined,
         onRead: (received, required, whole) =>
           this.events.push(`${received}/${required}${whole ? ' whole' : ''}`),
-        onRestart: () => this.events.push('restart'),
         onError: (error) => this.events.push(`error ${String(error)}`),
         now: clock,
         ...overrides,
@@ -70,42 +74,52 @@ const pair = (): { time: { now: number }; a: Device; b: Device } => {
   const time = { now: 0 };
   return {
     time,
-    a: new Device('AAAAAAAA', () => time.now),
-    b: new Device('BBBBBBBB', () => time.now),
+    a: new Device('111111', () => time.now),
+    b: new Device('222222', () => time.now),
   };
 };
 
 describe('status between two devices', () => {
   it('is the address of the page until the other device is known, and short after that', () => {
     const alone = formatStatus(
-      { from: 'AAAAAAAA', to: '', got: 0, sight: SIGHT.none },
+      { from: '111111', to: '', sight: SIGHT.none },
       `${PAGE}?v=2#OLD`,
     );
-    expect(alone).toBe('https://example.org/check/face/#AAAAAAAA');
+    expect(alone).toBe('https://example.org/check/face/#111111');
     for (const page of [PAGE, 'https://example.org/check/face/']) {
       expect(parseStatus(alone, page)).toEqual({
-        from: 'AAAAAAAA',
+        from: '111111',
         to: '',
-        got: 0,
         sight: SIGHT.none,
       });
     }
     const known = {
-      from: 'AAAAAAAA',
-      to: 'BBBBBBBB',
-      got: 0b1011,
+      from: '111111',
+      to: '222222',
       sight: SIGHT.ready,
     };
     expect(parseStatus(formatStatus(known, PAGE), PAGE)).toEqual(known);
   });
 
+  it.each([PAGE_FACE_ADDRESS, FACE_ADDRESS])(
+    'is understood from %s, whichever of the two the other device has open',
+    (address) =>
+      expect(parseStatus(`${address}#123456`, PAGE)).toEqual({
+        from: '123456',
+        to: '',
+        sight: SIGHT.none,
+      }),
+  );
+
   it.each([
     '',
-    'https://example.org/other#AAAAAAAA',
+    'https://example.org/other#111111',
     `${PAGE}#role=read`,
-    'TWFACE:AAAAAAAA',
-    'TWFACE:AAAAAAAA:BBBBBBBB:x:1',
-    'TWFACE:AAAAAAAA:BBBBBBBB:0:4',
+    `${PAGE}#11111`,
+    `${PAGE}#1111111`,
+    'TWAH111111222222',
+    'TWAH1111112222224',
+    'TWAH11111122222211',
   ])('ignores %s', (text) => expect(parseStatus(text, PAGE)).toBeUndefined());
 });
 
@@ -114,10 +128,11 @@ describe('two devices facing each other', () => {
     const { time, a, b } = pair();
     await run(a, b, time, 10_000);
     expect([a.handshake.role, b.handshake.role]).toEqual(['read', 'show']);
-    expect(a.events.at(-1)).toBe('took offer BBBBBBBB');
-    expect(b.events.at(-1)).toBe('took answer AAAAAAAA');
+    expect(a.events.at(-1)).toBe('took offer 222222');
+    expect(b.events.at(-1)).toBe('took answer 111111');
+    // The last codes stay until the connection is there.
     expect([a.handshake.phase, b.handshake.phase]).toEqual([
-      'connecting',
+      'exchanging',
       'connecting',
     ]);
   });
@@ -129,7 +144,7 @@ describe('two devices facing each other', () => {
       'aligning',
       'aligning',
     ]);
-    expect(b.handshake.peer).toBe('AAAAAAAA');
+    expect(b.handshake.peer).toBe('111111');
     await run(a, b, time, 10_000);
     expect(b.handshake.phase).toBe('connecting');
   });
@@ -204,50 +219,49 @@ describe('two devices facing each other', () => {
     const { time, a, b } = pair();
     while (a.handshake.phase === 'aligning' || b.handshake.phase === 'aligning')
       await run(a, b, time, 100);
-    await run(a, b, time, 3500, () => [false, true]);
+    await run(a, b, time, 7000, () => [false, true]);
     expect([a.handshake.lost, b.handshake.lost]).toEqual([true, true]);
     // One look is not enough to go on.
     await run(a, b, time, 100);
     expect([a.handshake.lost, b.handshake.lost]).toEqual([true, true]);
     await run(a, b, time, 12_000);
-    expect([a.handshake.phase, b.handshake.phase]).toEqual([
-      'connecting',
-      'connecting',
-    ]);
+    expect(b.handshake.phase).toBe('connecting');
   });
 
   it('finish although most looks fail', async () => {
     const { time, a, b } = pair();
     await run(a, b, time, 60_000, (step) => [step % 3 === 0, step % 5 === 0]);
-    expect([a.handshake.phase, b.handshake.phase]).toEqual([
-      'connecting',
-      'connecting',
-    ]);
+    expect(b.handshake.phase).toBe('connecting');
   });
 
-  it('go on from where they were after losing sight of each other', async () => {
+  it('prepare a new connection after losing sight of each other', async () => {
     const { time, a, b } = pair();
-    for (
-      let turn = 0;
-      turn < 120 && !a.events.includes('2/8') && a.events.length < 2;
-      turn += 1
-    )
+    for (let turn = 0; turn < 120 && a.events.length < 2; turn += 1)
       await run(a, b, time, 100);
-    const before = [...a.events];
-    expect(before.length).toBeGreaterThan(0);
-    await run(a, b, time, 4000, () => [false, false]);
+    expect(a.events).toHaveLength(2);
+    await run(a, b, time, 7000, () => [false, false]);
     expect([a.handshake.lost, b.handshake.lost]).toEqual([true, true]);
     await run(a, b, time, 15_000);
+    expect([a.handshake.lost, b.handshake.lost]).toEqual([false, false]);
+    expect(b.handshake.phase).toBe('connecting');
+    expect(b.offers).toBe(2);
+  });
+
+  it('keep each other in sight while codes that were read go round', async () => {
+    const { time, a, b } = pair();
+    // B, whose offer was read, does not read the answer for a long time, but A still sees it.
+    while (!a.events.some((event) => event.startsWith('took')))
+      await run(a, b, time, 100);
+    await run(a, b, time, 5500, () => [true, false]);
     expect(a.handshake.lost).toBe(false);
-    expect(a.events.slice(0, before.length)).toEqual(before);
-    expect(a.events.filter((event) => event.startsWith('1/'))).toHaveLength(1);
+    await run(a, b, time, 8000);
     expect(b.handshake.phase).toBe('connecting');
   });
 
   it('are not misled by a mirror or by the pair beside them', async () => {
     const { time, a, b } = pair();
-    const c = new Device('CCCCCCCC', () => time.now);
-    const d = new Device('DDDDDDDD', () => time.now);
+    const c = new Device('333333', () => time.now);
+    const d = new Device('444444', () => time.now);
     if (a.screen) await a.handshake.see(a.screen.read);
     expect(a.handshake.peer).toBe('');
     await run(a, b, time, 300);
@@ -257,28 +271,28 @@ describe('two devices facing each other', () => {
       await run(a, b, time, 100);
     }
     expect(a.events.filter((event) => event.startsWith('took'))).toEqual([
-      'took offer BBBBBBBB',
+      'took offer 222222',
     ]);
     expect(b.events.filter((event) => event.startsWith('took'))).toEqual([
-      'took answer AAAAAAAA',
+      'took answer 111111',
     ]);
   });
 
-  it('start again together when one of them did', async () => {
+  it('find each other again when one of them began anew', async () => {
     const { time, a, b } = pair();
     await run(a, b, time, 2000);
     expect(b.handshake.phase).toBe('exchanging');
-    const again = new Device('EEEEEEEE', () => time.now);
-    await run(again, b, time, 2000);
-    expect(b.events).not.toContain('restart');
-    await run(again, b, time, 3000);
-    expect(b.events).toContain('restart');
+    const again = new Device('555555', () => time.now);
+    await run(again, b, time, 20_000);
+    expect(b.handshake.peer).toBe('555555');
+    expect([again.handshake.role, b.handshake.role]).toEqual(['show', 'read']);
+    expect(again.handshake.phase).toBe('connecting');
   });
 
   it('report a connection that could not be prepared', async () => {
     const time = { now: 0 };
-    const a = new Device('AAAAAAAA', () => time.now);
-    const b = new Device('BBBBBBBB', () => time.now, 'x', {
+    const a = new Device('111111', () => time.now);
+    const b = new Device('222222', () => time.now, 'x', {
       createOffer: () => Promise.reject(new Error('no')),
     });
     await run(a, b, time, 7000);

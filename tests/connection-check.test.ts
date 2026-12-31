@@ -169,7 +169,7 @@ describe('connection check: record', () => {
     const text = formatRecord(record, '', '');
     expect(text).toContain('| 結果 | 失敗: ICE failed |');
     expect(text).toContain('| 接続するまで | 12.3 秒 |');
-    expect(text).toContain('| 相手からの送信 | 未確認 |');
+    expect(text).toContain('| メッセージの往復時間 | 未確認 |');
   });
 
   it('separates the time before the first code from the time to collect the rest', () => {

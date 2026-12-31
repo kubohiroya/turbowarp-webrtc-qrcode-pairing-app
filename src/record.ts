@@ -9,7 +9,6 @@ export interface SpeedResult {
   /** Median and worst round trip, in milliseconds. */
   readonly rttMedian: number;
   readonly rttMax: number;
-  readonly megabytesPerSecond: number;
 }
 
 export interface CheckRecord {
@@ -26,7 +25,6 @@ export interface CheckRecord {
   readonly maxVersion: number;
   readonly cameraBeforeCode: boolean;
   userAgent: string;
-  peerUserAgent?: string;
   camera: string;
   /** How this device could tell the user that codes were read. */
   vibration?: Vibration;
@@ -54,7 +52,6 @@ export interface CheckRecord {
   codeSize?: number;
   selectedPair?: string;
   sent?: SpeedResult;
-  peerSent?: SpeedResult;
   result: 'connected' | 'failed' | 'incomplete';
   error?: string;
 }
@@ -71,11 +68,7 @@ export function formatRecord(
     value === undefined ? '—' : text.seconds(value.toFixed(1));
   const speed = (value: SpeedResult | undefined): string =>
     value
-      ? text.speed(
-          value.rttMedian.toFixed(1),
-          value.rttMax.toFixed(1),
-          value.megabytesPerSecond.toFixed(1),
-        )
+      ? text.speed(value.rttMedian.toFixed(1), value.rttMax.toFixed(1))
       : text.unchecked;
   const candidates =
     Object.entries(record.candidates ?? {})
@@ -98,7 +91,6 @@ export function formatRecord(
     [text.mode, record.face ? faceMode : rearMode],
     [text.role, record.role === 'show' ? text.showsFirst : text.readsFirst],
     [text.device, record.userAgent],
-    [text.peer, record.peerUserAgent ?? '—'],
     [text.network, network],
     ['ICE', record.ice],
     [text.camera, record.camera],
@@ -136,7 +128,6 @@ export function formatRecord(
     [text.connected, seconds(times.connected)],
     [text.finished, seconds(times.finished)],
     [text.sent, speed(record.sent)],
-    [text.peerSent, speed(record.peerSent)],
     [text.note, note],
   ];
   const cell = (value: string): string =>

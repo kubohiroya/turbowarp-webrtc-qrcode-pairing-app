@@ -176,7 +176,6 @@ export const ja = {
     mode: '方式',
     role: 'この端末の役割',
     device: 'この端末',
-    peer: '相手の端末',
     network: 'ネットワーク',
     camera: 'カメラ',
     vibration: '振動',
@@ -199,8 +198,7 @@ export const ja = {
     reading: '1枚目から読み終えるまでの時間',
     connected: '接続するまで',
     finished: '送受信の確認が終わるまで',
-    sent: 'この端末からの送信',
-    peerSent: '相手からの送信',
+    sent: 'メッセージの往復時間',
     note: '備考',
     yes: 'はい',
     no: 'いいえ',
@@ -223,7 +221,7 @@ export const ja = {
     began: (seconds: string, attempt: number, byLink: boolean): string =>
       `ページを開いてから ${seconds} 秒後・${attempt} 回目${byLink ? '（相手の QR から開いた）' : ''}`,
     seconds: (value: string): string => `${value} 秒`,
-    speed: (median: string, worst: string, rate: string): string =>
-      `成功（往復 中央値 ${median} ms・最大 ${worst} ms、${rate} MB/秒）`,
+    speed: (median: string, worst: string): string =>
+      `往復 中央値 ${median} ms・最大 ${worst} ms`,
   },
 };

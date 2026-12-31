@@ -9,7 +9,8 @@ export function projectLinks(
   root: string,
 ): { play: string; edit: string; download: string } {
   const download = new URL(`downloads/${project}.sb3`, root).href;
-  const query = `project_url=${encodeURIComponent(download)}`;
+  // The blocks cannot name a size, and most browsers give 640 by 480, too coarse for the codes of a connection.
+  const query = `project_url=${encodeURIComponent(download)}&cameraWidth=1280&cameraHeight=720`;
   return {
     play: `${EDITOR}embed.html?autoplay&${query}`,
     edit: `${EDITOR}editor.html?${query}`,

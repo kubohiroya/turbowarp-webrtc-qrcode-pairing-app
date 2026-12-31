@@ -2,12 +2,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { featureFlags } from '../config/feature-flags.ts';
-import {
-  createProject,
-  FACE_ADDRESS,
-  READER_ADDRESS,
-} from '../scripts/project.ts';
+import { createProject, READER_ADDRESS } from '../scripts/project.ts';
 import { x } from '../scripts/sb3/blocks.ts';
+import { FACE_ADDRESS } from '../src/protocol.js';
 import { projectLinks } from '../src/plus-links.js';
 
 interface Entry {
@@ -154,6 +151,25 @@ describe('air hockey made of blocks', () => {
         collect(around?.inputs['CONDITION']);
         expect(screens.sort()).toEqual(['3', 'A']);
       }
+  });
+
+  // Without a size, most browsers give 640 by 480, in which the codes of a connection cannot be read.
+  it('asks for a camera picture large enough for the codes', () => {
+    const { play, edit } = projectLinks(
+      'air-hockey-face',
+      'https://example.org/',
+    );
+    for (const address of [play, edit]) {
+      const values = new URL(address).searchParams;
+      expect(values.get('cameraWidth')).toBe('1280');
+      expect(values.get('cameraHeight')).toBe('720');
+    }
+    const opcodes = targetsOf('向かい合わせ').flatMap(({ blocks }) =>
+      Object.values(blocks).map(({ opcode }) => opcode),
+    );
+    expect(opcodes).toContain(
+      'kubohiroyacamerasource_startRequestedSharedCamera',
+    );
   });
 
   it('is opened by the addresses in its QR codes', () => {

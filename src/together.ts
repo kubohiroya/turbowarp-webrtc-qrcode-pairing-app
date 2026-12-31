@@ -23,7 +23,7 @@ export class Together {
       first: record.role === 'show',
       delayMs: (record.sent?.rttMedian ?? 0) / 2,
       chime,
-      send: (message) => peer.play(message),
+      send: (message) => peer.say(message),
       onLeave: () => {
         this.close();
         setTimeout(onLeave, GOODBYE_MS);
