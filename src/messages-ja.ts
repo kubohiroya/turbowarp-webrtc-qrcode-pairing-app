@@ -2,22 +2,13 @@
 export const ja = {
   checkTitle: 'QRコードで2台をつないで、エアホッケー',
   checkIntro:
-    'QRコードを読み合うと2台の端末が直接つながり、2つの画面が1つの台になります。アプリもアカウントも要りません。パックは、相手の画面へ飛び出していきます。まず、つなぎ方を選んでください。',
-  plusLink: 'ブロックで作った TurboWarp Plus版もあります',
+    'QRコードを読み合うと2台の端末が直接つながり、2つの画面が1つの台になります。アプリもアカウントも要りません。パックは、相手の画面へ飛び出していきます。まず、4つの入り口から1つを選んでください。2台とも、同じ入り口のものを使います。',
   plusTitle: 'QRコードで2台をつなぐエアホッケー（TurboWarp Plus版）',
-  plusIntro:
-    '同じ遊びを、Scratchと同じブロックで作りました。TurboWarp Plus Editorで開くと、つなぎ方もゲームの動きも、ブロックで読んで作り変えられます。',
-  plusPlay: '遊ぶ',
+  pageVersion: 'ウェブページ版',
+  plusVersion: 'TurboWarp Plus版（Scratchと同じブロック）',
   plusEdit: 'ブロックを見る',
   plusDownload: 'ダウンロード（SB3）',
-  rearPlusStart:
-    '1台だけで「遊ぶ」を押します。相手は、画面①のQRコードをカメラアプリで読むと始められます。',
-  facePlusStart:
-    '2台とも「遊ぶ」を押します。相手を読めている間は、画面の枠が緑に光って音が上がり続け、0.5秒ごとに短く振動します。',
-  plusNote:
-    '振動するのは、Androidの一部のブラウザーだけです。iPhoneやiPadでは、緑の枠と音で知らせます。',
   plusOpening: 'エアホッケーを開く',
-  plusBack: '← トップページ',
   tableLabel: '2台の端末を並べて1つの台にし、パックを打ち合う',
   rearMode: '背面カメラ併用モード',
   faceMode: '前面カメラ向かい合わせモード',
