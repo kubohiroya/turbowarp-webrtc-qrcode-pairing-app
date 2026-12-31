@@ -3,6 +3,7 @@
  * Air hockey on two devices, made of Scratch blocks. It is the same game as on the page (src/), with
  * the same screens on the way to it. The QR codes and the connection are the work of the extensions.
  */
+import { PHONE_BELOW, PHONE_WIDTH } from '../src/code-place.js';
 import { createHash } from 'node:crypto';
 import {
   BOUNCE,
@@ -105,13 +106,6 @@ const WIDEST = 1600;
 const BESIDE = 1172;
 /** What the browser and the player take from the height of the window, in pixels: on a computer, and on a phone. The blocks only know the outer height, so these are estimates. */
 const ABOVE_STAGE = { wide: 135, tall: 230 } as const;
-/** A window narrower than this is on a phone. */
-const PHONE_BELOW = 500;
-/**
- * How wide a phone is, about 65 mm, in the pixels of a larger screen. A larger code would keep the
- * devices apart, too far for the small code on the phone to be read.
- */
-const PHONE_WIDTH = 333;
 const CODE_SIZE = { least: 10, most: 100, step: 10 } as const;
 
 // The blocks of the extensions.

@@ -1,3 +1,11 @@
+/** A window or screen narrower than this is on a phone. */
+export const PHONE_BELOW = 500;
+/**
+ * How wide a phone is, about 65 mm, in the pixels of a larger screen. A larger code would keep the
+ * devices apart, too far for the small code on the phone to be read.
+ */
+export const PHONE_WIDTH = 333;
+
 export interface Point {
   readonly x: number;
   readonly y: number;
