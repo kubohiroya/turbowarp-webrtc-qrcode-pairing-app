@@ -12,7 +12,14 @@ import {
   type FaceStatus,
 } from './face-status.js';
 import type { Role } from './record.js';
-import { GIVE_UP_MS, LOST_MS, PEERS, TURN_MS } from './protocol.js';
+import {
+  GIVE_UP_MS,
+  LOST_MS,
+  MARKS_EACH,
+  PEERS,
+  STALL_MS,
+  TURN_MS,
+} from './protocol.js';
 import { START_MS } from './sight.js';
 
 /** The same while the user is still placing the devices, where the screen has to tell what is true now. */
@@ -47,7 +54,7 @@ export interface FaceOptions {
 
 /**
  * Two equal devices facing each other. Each shows one code at a time and reads the other's.
- * The codes of a connection go round until it is there, as with the blocks.
+ * Each tells the other which codes it has read, and shows only those the other has not, as with the blocks.
  */
 export class FaceHandshake {
   public readonly id: string;
@@ -74,8 +81,18 @@ export class FaceHandshake {
   private taken = '';
   /** Counts the starts. What was prepared for an earlier one comes too late. */
   private round = 0;
-  private current = 0;
+  /** The code in view. Undefined while the other device needs none, and is told how far this one is. */
+  private current: number | undefined;
+  /** The code shown last, from which they go on. */
+  private last = -1;
   private turnedAt = 0;
+  /** Which codes of the other device were read. */
+  private marks: readonly boolean[] = [];
+  /** The same about the own codes, as the other device tells. */
+  private theirMarks: readonly boolean[] = [];
+  private theirMarksAt = 0;
+  /** An answer shows that the whole offer was read. */
+  private answered = false;
   private seenAt = 0;
   private lastText = '';
   private stopped = false;
@@ -152,6 +169,15 @@ export class FaceHandshake {
       return;
     // The other device shows its codes only after it has started.
     this.look(SIGHT.started);
+    const { missing } = collector.progress;
+    this.marks = Array.from(
+      { length: required },
+      (_, index) => message !== undefined || !missing.includes(index),
+    );
+    if (this.role === 'show' && !this.answered && collector.verified) {
+      this.answered = true;
+      this.turn();
+    }
     if (received !== this.read) {
       this.read = received;
       this.options.onRead(received, required, message !== undefined);
@@ -179,13 +205,44 @@ export class FaceHandshake {
         this.collect();
       }
     }
-    if (status.from === this.peer) this.look(mine ? status.sight : SIGHT.none);
-    else if (
+    if (status.from === this.peer) {
+      this.look(mine ? status.sight : SIGHT.none);
+      if (mine) this.hearMarks(status.read ?? []);
+    } else if (
       this.phase === 'exchanging' &&
       !status.to &&
       this.now() - this.seenAt > LOST_MS
     )
       this.lose();
+  }
+
+  /** The other device tells which of the own codes it has read. */
+  private hearMarks(marks: readonly boolean[]): void {
+    if (this.phase !== 'exchanging' || !this.codes) return;
+    if (String(marks) !== String(this.theirMarks)) {
+      this.theirMarks = marks;
+      this.theirMarksAt = this.now();
+    }
+    if (
+      this.current !== undefined &&
+      !this.stalled &&
+      this.isRead(this.current)
+    )
+      this.turn();
+  }
+
+  /** The other device has not told of anything new for too long. */
+  private get stalled(): boolean {
+    return this.now() - this.theirMarksAt > STALL_MS;
+  }
+
+  private isRead(index: number): boolean {
+    const count = this.codes?.symbols.length ?? 0;
+    // It may be about an earlier message, of another length.
+    return (
+      this.theirMarks.length === Math.ceil(count / MARKS_EACH) * MARKS_EACH &&
+      this.theirMarks[index] === true
+    );
   }
 
   /** The other device is in sight, and tells how well it sees this one. */
@@ -229,6 +286,9 @@ export class FaceHandshake {
     this.codes = undefined;
     this.taken = '';
     this.read = 0;
+    this.current = undefined;
+    this.marks = this.theirMarks = [];
+    this.answered = false;
     this.forget();
   }
 
@@ -274,11 +334,12 @@ export class FaceHandshake {
     });
     if (this.stopped || round !== this.round) return;
     this.codes = codes;
-    this.current = 0;
-    this.turnedAt = this.now();
+    this.last = -1;
+    this.theirMarks = [];
+    this.theirMarksAt = this.now();
     if (this.role === 'show') this.collect(codes.messageId);
     this.options.onCodes(codes);
-    this.display();
+    this.turn();
   }
 
   private collect(replyTo = ''): void {
@@ -296,24 +357,36 @@ export class FaceHandshake {
     );
   }
 
-  /** On to the next code. */
+  /** On to the next code that the other device has not read. */
   private turn(): void {
-    const count = this.codes?.symbols.length ?? 0;
-    if (count < 2 || this.phase !== 'exchanging') return;
-    this.current = (this.current + 1) % count;
+    if (!this.codes || this.phase !== 'exchanging') return;
+    this.current = this.next(this.codes.symbols.length);
+    if (this.current !== undefined) this.last = this.current;
     this.turnedAt = this.now();
     this.display();
   }
 
+  private next(count: number): number | undefined {
+    if (this.answered) return undefined;
+    for (let step = 1; step <= count; step += 1) {
+      const index = (this.last + step) % count;
+      if (this.stalled || !this.isRead(index)) return index;
+    }
+    return undefined;
+  }
+
   private display(): void {
     const symbols = this.codes?.symbols ?? [];
+    const { current } = this;
     const symbol =
-      this.phase === 'exchanging' ? symbols[this.current] : undefined;
-    if (symbol) {
+      this.phase === 'exchanging' && current !== undefined
+        ? symbols[current]
+        : undefined;
+    if (symbol && current !== undefined) {
       this.lastText = '';
       const many = symbols.length > 1;
       this.options.show({
-        svg: this.codes?.svgs[this.current] ?? '',
+        svg: this.codes?.svgs[current] ?? '',
         read: {
           bytes: symbol.bytes,
           sequenceIndex: many ? symbol.index : -1,
@@ -332,7 +405,7 @@ export class FaceHandshake {
             ? SIGHT.sees
             : SIGHT.none;
     const text = formatStatus(
-      { from: this.id, to: this.peer, sight },
+      { from: this.id, to: this.peer, sight, read: this.marks },
       this.options.page,
     );
     if (text === this.lastText) return;

@@ -12,7 +12,36 @@
         line-height: 1.5;
       }
       body {
+        display: flex;
+        flex-direction: column;
         margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+      footer {
+        align-items: center;
+        display: flex;
+        font-size: 0.9rem;
+        justify-content: space-between;
+        margin-top: auto;
+        padding: 0.5rem 1rem;
+      }
+      footer a {
+        color: inherit;
+      }
+      #repository {
+        border-radius: 50%;
+        display: block;
+        padding: 0.375rem;
+      }
+      #repository svg {
+        display: block;
+        fill: currentColor;
+        height: 2rem;
+        width: 2rem;
+      }
+      #repository:focus-visible {
+        outline: 3px solid #f59e0b;
       }
       main {
         box-sizing: border-box;
@@ -135,53 +164,98 @@
           grid-template-columns: 1fr 1fr;
         }
       }
-      .entrance {
+      .mode {
+        border: 2px solid light-dark(#bfdbfe, #1e40af);
+        border-radius: 0.75rem;
         display: flex;
         flex-direction: column;
-      }
-      /* All of it is the button. */
-      .mode {
-        background: light-dark(#eff6ff, #172554);
-        border: 2px solid #1d4ed8;
-        border-radius: 0.75rem;
-        box-shadow: 0 0.25rem 0 #1d4ed8;
-        color: inherit;
-        display: block;
-        flex: 1;
-        padding: 0.75rem 1rem;
-        text-decoration: none;
-      }
-      .mode:hover {
-        background: light-dark(#dbeafe, #1e3a8a);
-      }
-      .mode:focus-visible {
-        outline: 3px solid #f59e0b;
-        outline-offset: 3px;
-      }
-      .mode:active {
-        box-shadow: none;
-        transform: translateY(0.25rem);
+        padding: 1rem;
       }
       .mode h2 {
         font-size: 1.2rem;
         line-height: 1.35;
-        margin: 0;
-        text-align: center;
-      }
-      .mode p {
-        margin: 0.5rem 0 0;
-        text-align: center;
-      }
-      .mode .version {
-        font-weight: 600;
         margin: 0 0 0.5rem;
+        text-align: center;
+      }
+      .mode .start {
+        flex: 1;
+        margin: 0.5rem 0 0.75rem;
+        text-align: center;
+      }
+      .actions {
+        align-items: stretch;
+        display: flex;
+        gap: 0.5rem;
+      }
+      .run {
+        align-items: center;
+        background: #1d4ed8;
+        border-radius: 0.5rem;
+        color: #fff;
+        display: flex;
+        flex: 1;
+        font-weight: 600;
+        justify-content: center;
+        min-height: 3rem;
+        padding: 0.25rem 0.5rem;
+        text-align: center;
+        text-decoration: none;
+      }
+      .run:hover {
+        background: #1e40af;
       }
       .more {
+        position: relative;
+      }
+      .more summary {
+        align-items: center;
+        border: 2px solid #1d4ed8;
+        border-radius: 0.5rem;
+        box-sizing: border-box;
+        cursor: pointer;
         display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem 1.25rem;
+        font-size: 1.4rem;
+        height: 100%;
         justify-content: center;
-        margin: 0.75rem 0 0;
+        list-style: none;
+        min-height: 3rem;
+        width: 3rem;
+      }
+      .more summary::-webkit-details-marker {
+        display: none;
+      }
+      .more summary:hover,
+      .more[open] summary,
+      .more a:hover {
+        background: light-dark(#dbeafe, #1e3a8a);
+      }
+      /* Above the buttons, where the window always has room for it. */
+      .more div {
+        background: Canvas;
+        border: 1px solid #64748b;
+        border-radius: 0.5rem;
+        bottom: calc(100% + 0.25rem);
+        box-shadow: 0 0.25rem 1rem #0005;
+        overflow: hidden;
+        position: absolute;
+        right: 0;
+        width: max-content;
+        z-index: 1;
+      }
+      .more a {
+        color: inherit;
+        display: block;
+        padding: 0.75rem 1rem;
+        text-decoration: none;
+      }
+      .run:focus-visible,
+      .more summary:focus-visible,
+      .more a:focus-visible {
+        outline: 3px solid #f59e0b;
+        outline-offset: 2px;
+      }
+      .more a:focus-visible {
+        outline-offset: -3px;
       }
       .scene svg {
         display: block;
@@ -199,104 +273,109 @@
         <div id="table" data-scene="table"></div>
       </header>
       <div id="modes">
-        <div class="entrance">
-          <a
-            class="mode"
-            href="./rear/"
-            aria-labelledby="rear rear-version"
-            aria-describedby="rear-start"
-          >
-            <h2 id="rear" data-text="rearMode"></h2>
-            <p class="version" id="rear-version" data-text="pageVersion"></p>
-            <div class="scene" data-scene="rear"></div>
-            <p id="rear-start" data-text="rearStart"></p>
-          </a>
-        </div>
-        <div class="entrance">
-          <a
-            class="mode"
-            href="./face/"
-            aria-labelledby="face face-version"
-            aria-describedby="face-start"
-          >
-            <h2 id="face" data-text="faceMode"></h2>
-            <p class="version" id="face-version" data-text="pageVersion"></p>
-            <div class="scene" data-scene="face"></div>
-            <p id="face-start" data-text="faceStart"></p>
-          </a>
-        </div>
-        <div class="entrance">
-          <a
-            class="mode"
-            data-project="air-hockey"
-            data-link="play"
-            aria-labelledby="plus-rear plus-rear-version"
-            aria-describedby="plus-rear-start"
-          >
-            <h2 id="plus-rear" data-text="rearMode"></h2>
-            <p
-              class="version"
-              id="plus-rear-version"
-              data-text="plusVersion"
-            ></p>
-            <div class="scene" data-scene="rear"></div>
-            <p id="plus-rear-start" data-text="rearStart"></p>
-          </a>
-          <p class="more">
+        <section class="mode" aria-labelledby="rear">
+          <h2 id="rear" data-text="rearMode"></h2>
+          <div class="scene" data-scene="rear"></div>
+          <p class="start" data-text="rearStart"></p>
+          <div class="actions">
             <a
+              class="run"
+              href="./rear/"
+              data-text="runPage"
+              aria-describedby="rear"
+            ></a>
+            <a
+              class="run"
               data-project="air-hockey"
-              data-link="edit"
-              data-text="plusEdit"
-              aria-describedby="plus-rear plus-rear-version"
+              data-link="play"
+              data-text="runPlus"
+              aria-describedby="rear"
+            ></a>
+            <details class="more">
+              <summary data-label="plusMenu">⚙️</summary>
+              <div>
+                <a
+                  data-project="air-hockey"
+                  data-link="edit"
+                  data-text="plusEdit"
+                  aria-describedby="rear"
+                ></a>
+                <a
+                  data-project="air-hockey"
+                  data-link="download"
+                  data-text="plusDownload"
+                  aria-describedby="rear"
+                  download
+                ></a>
+              </div>
+            </details>
+          </div>
+        </section>
+        <section class="mode" aria-labelledby="face">
+          <h2 id="face" data-text="faceMode"></h2>
+          <div class="scene" data-scene="face"></div>
+          <p class="start" data-text="faceStart"></p>
+          <div class="actions">
+            <a
+              class="run"
+              href="./face/"
+              data-text="runPage"
+              aria-describedby="face"
             ></a>
             <a
-              data-project="air-hockey"
-              data-link="download"
-              data-text="plusDownload"
-              aria-describedby="plus-rear plus-rear-version"
-              download
-            ></a>
-          </p>
-        </div>
-        <div class="entrance">
-          <a
-            class="mode"
-            data-project="air-hockey-face"
-            data-link="play"
-            aria-labelledby="plus-face plus-face-version"
-            aria-describedby="plus-face-start"
-          >
-            <h2 id="plus-face" data-text="faceMode"></h2>
-            <p
-              class="version"
-              id="plus-face-version"
-              data-text="plusVersion"
-            ></p>
-            <div class="scene" data-scene="face"></div>
-            <p id="plus-face-start" data-text="faceStart"></p>
-          </a>
-          <p class="more">
-            <a
+              class="run"
               data-project="air-hockey-face"
-              data-link="edit"
-              data-text="plusEdit"
-              aria-describedby="plus-face plus-face-version"
+              data-link="play"
+              data-text="runPlus"
+              aria-describedby="face"
             ></a>
-            <a
-              data-project="air-hockey-face"
-              data-link="download"
-              data-text="plusDownload"
-              aria-describedby="plus-face plus-face-version"
-              download
-            ></a>
-          </p>
-        </div>
+            <details class="more">
+              <summary data-label="plusMenu">⚙️</summary>
+              <div>
+                <a
+                  data-project="air-hockey-face"
+                  data-link="edit"
+                  data-text="plusEdit"
+                  aria-describedby="face"
+                ></a>
+                <a
+                  data-project="air-hockey-face"
+                  data-link="download"
+                  data-text="plusDownload"
+                  aria-describedby="face"
+                  download
+                ></a>
+              </div>
+            </details>
+          </div>
+        </section>
       </div>
       <figure id="share">
         <figcaption data-text="openElsewhere"></figcaption>
         <div id="share-code" role="img" data-label="pageAddressCode"></div>
       </figure>
     </main>
+    <footer>
+      <span
+        >© Hiroya Kubo ·
+        <a
+          href="https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing-app/blob/main/LICENSE"
+          data-text="license"
+        ></a
+      ></span>
+      <a
+        id="repository"
+        href="https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing-app"
+        data-label="repository"
+      >
+        <!-- The mark of GitHub, from Octicons (MIT). -->
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path
+            d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"
+          />
+        </svg>
+      </a>
+    </footer>
     <script type="module" src="./src/top.ts"></script>
   </body>
 </html>
