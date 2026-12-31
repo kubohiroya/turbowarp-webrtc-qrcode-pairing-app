@@ -281,7 +281,10 @@ function signal(all: boolean): void {
 
 function drawSvg(source: string): void {
   const svg = new DOMParser().parseFromString(source, 'image/svg+xml');
-  code.replaceChildren(document.importNode(svg.documentElement, true));
+  const drawing = document.importNode(svg.documentElement, true);
+  // At the top of its place, as near to the camera as it can be.
+  drawing.setAttribute('preserveAspectRatio', 'xMidYMin meet');
+  code.replaceChildren(drawing);
 }
 
 /** One code without a Structured Append header, which every camera app can read. */

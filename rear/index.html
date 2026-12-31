@@ -141,6 +141,9 @@
         position: absolute;
         width: 100%;
       }
+      #code > * {
+        object-position: top;
+      }
       #view {
         background: #000;
       }
@@ -307,13 +310,7 @@
         <span data-text="switchRoles"></span
         ><span class="to" data-text="opens2"></span>
       </button>
-      <div id="head">
-        <h1><span id="screen-name"></span> <span id="title"></span></h1>
-        <div id="scene" data-on="1 2 3 A B"></div>
-      </div>
-      <p id="banner" role="status" aria-live="assertive" hidden></p>
-      <div id="status" role="status" aria-live="polite"></div>
-      <div id="progress" data-on="A 3" aria-hidden="true"></div>
+      <!-- Next to the camera, which on most devices is at the upper edge. -->
       <div id="code" data-on="1 2 B"></div>
       <p id="code-count" data-on="2 B"></p>
       <div id="view" data-on="A 3">
@@ -330,6 +327,13 @@
           </svg>
         </button>
       </div>
+      <div id="progress" data-on="A 3" aria-hidden="true"></div>
+      <div id="head">
+        <h1><span id="screen-name"></span> <span id="title"></span></h1>
+        <div id="scene" data-on="1 2 3 A B"></div>
+      </div>
+      <p id="banner" role="status" aria-live="assertive" hidden></p>
+      <div id="status" role="status" aria-live="polite"></div>
       <div id="buttons">
         <button type="button" class="main" id="next" data-on="1">
           <span data-text="pressAtA"></span>
