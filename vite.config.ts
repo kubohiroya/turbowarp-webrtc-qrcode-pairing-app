@@ -8,7 +8,14 @@ export default defineConfig({
   base: './',
   build: {
     rollupOptions: {
-      input: ['index.html', 'rear/index.html', 'face/index.html'].map(page),
+      input: [
+        'index.html',
+        'rear/index.html',
+        'face/index.html',
+        'plus/index.html',
+        'plus/a/index.html',
+        'plus/face/index.html',
+      ].map(page),
     },
   },
   test: {

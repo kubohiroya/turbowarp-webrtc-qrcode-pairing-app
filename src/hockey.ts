@@ -13,15 +13,15 @@ export const GOAL = 38;
 export const TO_WIN = 5;
 
 /** Units per second. Fast enough to be exciting, slow enough to be seen on the way. */
-const MAX_SPEED = 330;
-const MALLET_SPEED = 1400;
+export const MAX_SPEED = 330;
+export const MALLET_SPEED = 1400;
 /** Share of the speed that is left after one second on the cushion of air. */
-const GLIDE = 0.8;
-const BOUNCE = 0.92;
-const STEP = 1 / 240;
+export const GLIDE = 0.8;
+export const BOUNCE = 0.92;
+export const STEP = 1 / 240;
 /** A slow puck that nobody can get at is blown back to the middle of the half after this long. */
-const STUCK_SECONDS = 2.5;
-const SLOW = 12;
+export const STUCK_SECONDS = 2.5;
+export const SLOW = 12;
 
 export interface Body {
   x: number;

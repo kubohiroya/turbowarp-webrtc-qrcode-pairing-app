@@ -39,21 +39,25 @@ describe('languages of the connection check', () => {
     }
   });
 
-  it.each(['index', 'rear/index', 'face/index'])(
-    'names only texts that exist in %s.html',
-    (page) => {
-      const html = readFileSync(
-        new URL(`../${page}.html`, import.meta.url),
-        'utf8',
-      );
-      const keys = [...html.matchAll(/data-(?:text|label)="([^"]*)"/gu)].map(
-        ([, key]) => key ?? '',
-      );
-      expect(keys.length).toBeGreaterThan(0);
-      expect(
-        keys.filter((key) => typeof ja[key as keyof typeof ja] !== 'string'),
-      ).toEqual([]);
-      expect(JAPANESE.test(html)).toBe(false);
-    },
-  );
+  it.each([
+    'index',
+    'rear/index',
+    'face/index',
+    'plus/index',
+    'plus/a/index',
+    'plus/face/index',
+  ])('names only texts that exist in %s.html', (page) => {
+    const html = readFileSync(
+      new URL(`../${page}.html`, import.meta.url),
+      'utf8',
+    );
+    const keys = [...html.matchAll(/data-(?:text|label)="([^"]*)"/gu)].map(
+      ([, key]) => key ?? '',
+    );
+    expect(keys.length).toBeGreaterThan(0);
+    expect(
+      keys.filter((key) => typeof ja[key as keyof typeof ja] !== 'string'),
+    ).toEqual([]);
+    expect(JAPANESE.test(html)).toBe(false);
+  });
 });

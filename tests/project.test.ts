@@ -1,17 +1,191 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { createProject } from '../scripts/project.ts';
 import { featureFlags } from '../config/feature-flags.ts';
-describe('starter project', () => {
-  it('has a connected green flag startup script and an observable status', () => {
-    const project = createProject('Test');
-    const stage = project.targets[0];
-    expect(stage.blocks.start.next).toBe('ready');
-    expect(stage.blocks.ready.parent).toBe('start');
-    expect(project.monitors[0].id).toBe('appStatus');
-    expect(project.extensions).toEqual([]);
-  });
-  it('is deterministic and leaves experimental runtime disabled', () => {
-    expect(createProject('Test')).toEqual(createProject('Test'));
+import {
+  createProject,
+  FACE_ADDRESS,
+  READER_ADDRESS,
+} from '../scripts/project.ts';
+import { x } from '../scripts/sb3/blocks.ts';
+import { projectLinks } from '../src/plus-links.js';
+
+interface Entry {
+  opcode: string;
+  next: string | null;
+  parent: string | null;
+  inputs: Record<string, unknown[]>;
+  fields: Record<string, [string, string | null]>;
+  topLevel: boolean;
+}
+interface Target {
+  name: string;
+  blocks: Record<string, Entry>;
+  costumes: { name: string; md5ext: string }[];
+  sounds: { name: string; md5ext: string }[];
+  variables: Record<string, [string, unknown]>;
+}
+const targetsOf = (first: '1' | 'A' | '向かい合わせ'): Target[] =>
+  createProject({ first }).project['targets'] as Target[];
+const read = (path: string): string =>
+  readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+
+describe('air hockey made of blocks', () => {
+  it('comes out the same every time', () => {
+    expect(createProject({ first: '1' })).toEqual(
+      createProject({ first: '1' }),
+    );
     expect(featureFlags.experimentalRuntime).toBe(false);
+  });
+
+  it('differs between the projects only in the screen it begins with', () => {
+    const one = targetsOf('1');
+    for (const first of ['A', '向かい合わせ'] as const) {
+      const other = targetsOf(first);
+      const variable = other[0]?.variables['最初の画面'];
+      expect(variable?.[1]).toBe(first);
+      if (variable) variable[1] = '1';
+      expect(other).toEqual(one);
+    }
+  });
+
+  it('has blocks that hold together', () => {
+    for (const { name, blocks } of targetsOf('1')) {
+      for (const [id, { next, parent, inputs, topLevel }] of Object.entries(
+        blocks,
+      )) {
+        const where = `${name} ${id}`;
+        expect(topLevel, where).toBe(parent === null);
+        if (next) expect(blocks[next]?.parent, where).toBe(id);
+        for (const [, value] of Object.values(inputs))
+          if (typeof value === 'string')
+            expect(blocks[value]?.parent, where).toBe(id);
+      }
+    }
+  });
+
+  it('names only costumes, sounds and assets that exist', () => {
+    const { project, assets } = createProject({ first: '1' });
+    for (const target of project['targets'] as Target[]) {
+      for (const { md5ext } of [...target.costumes, ...target.sounds])
+        expect(assets.has(md5ext)).toBe(true);
+      const costumes = target.costumes.map(({ name }) => name);
+      const sounds = target.sounds.map(({ name }) => name);
+      for (const { opcode, fields } of Object.values(target.blocks)) {
+        if (opcode === 'looks_costume')
+          expect(costumes).toContain(fields['COSTUME']?.[0]);
+        if (opcode === 'sound_sounds_menu')
+          expect(sounds).toContain(fields['SOUND_MENU']?.[0]);
+      }
+    }
+  });
+
+  it('has every picture in both languages', () => {
+    for (const { costumes } of targetsOf('1')) {
+      const named = (language: string): string[] =>
+        costumes
+          .filter(({ name }) => name.startsWith(language))
+          .map(({ name }) => name.slice(2));
+      expect(named('en')).toEqual(named('ja'));
+    }
+  });
+
+  it('uses a block of every extension, as others are not loaded', () => {
+    const used = targetsOf('1').flatMap(({ blocks }) =>
+      Object.values(blocks).map(({ opcode }) => opcode.split('_')[0]),
+    );
+    const { extensions } = createProject({ first: '1' }).project as {
+      extensions: string[];
+    };
+    for (const extension of extensions) expect(used).toContain(extension);
+  });
+
+  // A block with a missing input runs all the same, on a camera called "undefined" for example.
+  it('gives the blocks of the extensions all their inputs', () => {
+    const needed = new Map<string, string[]>();
+    for (const slug of [
+      'turbowarp-webrtc',
+      'turbowarp-camera-source',
+      'turbowarp-zxing',
+      'turbowarp-qr-display',
+      'turbowarp-webrtc-qrcode-pairing',
+    ]) {
+      const manifest = JSON.parse(
+        read(`node_modules/@kubohiroya/${slug}/dist/extension-manifest.json`),
+      ) as {
+        id: string;
+        blocks: { opcode: string; arguments: { id: string }[] }[];
+      };
+      for (const { opcode, arguments: names } of manifest.blocks)
+        needed.set(
+          `${manifest.id}_${opcode}`,
+          names.map(({ id }) => id).sort(),
+        );
+    }
+    const wrong = targetsOf('1').flatMap(({ blocks }) =>
+      Object.values(blocks)
+        .filter(({ opcode }) => /^kubohiroya(?!.*_menu_)/u.test(opcode))
+        .filter(
+          ({ opcode, inputs }) =>
+            Object.keys(inputs).sort().join() !== needed.get(opcode)?.join(),
+        )
+        .map(
+          ({ opcode, inputs }) => `${opcode} (${Object.keys(inputs).join()})`,
+        ),
+    );
+    expect(wrong).toEqual([]);
+  });
+
+  it('is opened by the addresses in its QR codes', () => {
+    const root =
+      'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/';
+    for (const [address, project] of [
+      [READER_ADDRESS, 'air-hockey-reader'],
+      [FACE_ADDRESS, 'air-hockey-face'],
+    ] as const) {
+      const page = `${address.slice(root.length)}index.html`;
+      expect(existsSync(new URL(`../${page}`, import.meta.url))).toBe(true);
+      expect(read(page)).toContain(`data-project="${project}"`);
+      expect(read('scripts/generate-source.ts')).toContain(`'${project}'`);
+      expect(projectLinks(project, root).download).toBe(
+        `${root}downloads/${project}.sb3`,
+      );
+    }
+  });
+
+  // The digests of the catalog of TurboWarp Plus, which its editor trusts without asking.
+  it.each([
+    [
+      'turbowarp-qr-display/dist/qr-display.js',
+      '4ac903c9c2c6fd8821f5684f08bb6cabb66e41131c3f0ab9351d085e99fe2eb7',
+    ],
+    [
+      'turbowarp-zxing/dist/zxing.js',
+      '315e0fa588ebb109f2e061a03c2818d8d98355ab6bc1f869bd6799eede1d9496',
+    ],
+  ])('embeds the published build of %s', (path, digest) => {
+    const code = readFileSync(
+      new URL(`../node_modules/@kubohiroya/${path}`, import.meta.url),
+    );
+    expect(createHash('sha256').update(code).digest('hex')).toBe(digest);
+  });
+});
+
+describe('formulas', () => {
+  it('follows the usual order of the signs', () => {
+    expect(x`1 + 2 * 速さ`).toEqual({
+      opcode: 'operator_add',
+      inputs: {
+        NUM1: 1,
+        NUM2: {
+          opcode: 'operator_multiply',
+          inputs: { NUM1: 2, NUM2: { variable: '速さ' } },
+          fields: {},
+        },
+      },
+      fields: {},
+    });
+    expect(() => x`1 +`).toThrow();
+    expect(() => x`(1 + 2`).toThrow();
   });
 });

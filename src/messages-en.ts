@@ -4,6 +4,22 @@ export const en: Messages = {
   checkTitle: 'Air hockey on two devices, connected by QR codes',
   checkIntro:
     'When two devices read each other’s QR codes, they connect directly, and the two screens become one table. No app and no account needed. The puck flies out of one screen and into the other. First, choose how to connect.',
+  plusLink: 'There is also a TurboWarp Plus version, made of blocks',
+  plusTitle:
+    'Air hockey on two devices, connected by QR codes (TurboWarp Plus version)',
+  plusIntro:
+    'The same game, made of Scratch blocks. Open it in TurboWarp Plus Editor to read how the devices connect and how the puck moves, and to change it.',
+  plusPlay: 'Play',
+  plusEdit: 'See the blocks',
+  plusDownload: 'Download (SB3)',
+  rearPlusStart:
+    'Press Play on one device only. The other one starts by scanning the QR code on screen ① with its camera app.',
+  facePlusStart:
+    'Press Play on both devices. While a device can read the other, the edge of its screen lights up green, a tone keeps rising, and it vibrates briefly every half second.',
+  plusNote:
+    'Only some browsers on Android can vibrate. On an iPhone or iPad, the green edge and the sounds tell you instead.',
+  plusOpening: 'Open air hockey',
+  plusBack: '← Top page',
   tableLabel:
     'Two devices side by side make one table, and the puck goes back and forth',
   rearMode: 'Rear camera mode',
