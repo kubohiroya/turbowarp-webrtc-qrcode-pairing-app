@@ -21,7 +21,7 @@ No app and no account needed. Both devices have to be on a network that lets dev
 
 The connection lives in this page only. It cannot be handed over to another app or SB3 project.
 
-In the face-to-face mode, the edge of the screen lights up green and the device vibrates briefly every half second while it can read the other code. Meanwhile it plays a tone that seems to rise for ever (Shepard's tone). Once the code is out of sight, it vibrates twice and keeps still. Only some browsers on Android can vibrate; on an iPhone or iPad there are only the green edge and the tone.
+In the face-to-face mode, the edge of the screen lights up gray and the device vibrates briefly every half second while it can read the other code. It lights up green when a code that the connection still needs was read. Meanwhile it plays a tone that seems to rise for ever (Shepard's tone). Once the code is out of sight, it vibrates twice and keeps still. Only some browsers on Android can vibrate; on an iPhone or iPad there are only the edge and the tone.
 
 ## How it works
 

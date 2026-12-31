@@ -119,13 +119,14 @@ export function facing(
 }
 
 /** Lights up when the camera sees the other code. */
-export const EDGE = 18;
+export const EDGE = 9;
+export const EDGE_COLOURS = { gray: '#94a3b8', green: '#22c55e' } as const;
 /** One side of the frame, as long as the largest stage. What is too long lies outside. */
-export const edge = (width: number, height: number): string =>
+export const edge = (width: number, height: number, colour: string): string =>
   svg(
     width,
     height,
-    `<rect width="${width}" height="${height}" fill="#22c55e"/>`,
+    `<rect width="${width}" height="${height}" fill="${colour}"/>`,
   );
 
 export function failed(language: Language): string {

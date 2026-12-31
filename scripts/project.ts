@@ -208,6 +208,7 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   割合: 0,
   近づく速さ: 0,
   速さ: 0,
+  枠の色: 'gray',
   番号: 0,
   語: '',
   文字: '',
@@ -577,6 +578,11 @@ function stageScripts(): Script[] {
             set(
               '読み取り',
               x`読んだ枚数 & ' / ' & ${pairing('pairingRequiredParts')}`,
+            ),
+            given(
+              isScreen('つなぐ'),
+              set('枠の色', 'green'),
+              send('枠を光らせる'),
             ),
             either(
               x`読んだ枚数 = ${pairing('pairingRequiredParts')}`,
@@ -1005,6 +1011,7 @@ function watchScripts(): Script[] {
           [set('次の合図', x`${timer} + 0.5`)],
         ),
         block(`${VIBRATION}_start`, { SECONDS: 0.035 }),
+        set('枠の色', 'gray'),
         send('枠を光らせる'),
       ),
     ],
@@ -1111,7 +1118,7 @@ function watchScripts(): Script[] {
   );
   return [
     {
-      note: '相手のQRコードを読み続けます。読めている間は、0.5秒ごとに短く1回振動し、画面の枠が緑に光ります。',
+      note: '相手のQRコードを読み続けます。読めている間は、0.5秒ごとに短く1回振動し、画面の枠が灰色に光ります。接続に必要なQRコードを新しく受け取ったときは、緑に光ります。',
       blocks: [
         when('見張る'),
         until(
@@ -1235,6 +1242,9 @@ const edgeScripts = (toX: Input, toY: Input): Script[] => [
     blocks: [
       when('枠を光らせる'),
       go(toX, toY),
+      costume(x`枠の色`),
+      // Behind the code, whose white margin a camera needs to read it.
+      block('looks_gotofrontback', {}, { FRONT_BACK: 'back' }),
       block('looks_cleargraphiceffects'),
       show,
       wait(0.07),
@@ -2013,9 +2023,13 @@ export function createProject({ first }: Variant): Built {
       ] as const
     ).map(([side, toX, toY]) =>
       sprite(`枠の${side}`, edgeScripts(toX, toY), [
-        picture(
-          'edge',
-          toX === 0 ? art.edge(WIDEST, art.EDGE) : art.edge(art.EDGE, TALL),
+        ...Object.entries(art.EDGE_COLOURS).map(([name, colour]) =>
+          picture(
+            name,
+            toX === 0
+              ? art.edge(WIDEST, art.EDGE, colour)
+              : art.edge(art.EDGE, TALL, colour),
+          ),
         ),
       ]),
     ),
