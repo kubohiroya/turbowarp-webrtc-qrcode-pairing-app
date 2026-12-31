@@ -6,39 +6,26 @@ English | [日本語](README.ja.md)
 <img src=".github/readme/figure.en.png" alt="The WebRTC QRCode Pairing App pairs two devices by carrying the WebRTC offer and answer over QR codes" width="1200">
 <!-- /readme-figure -->
 
-An app for verifying pairing between two devices by carrying the WebRTC offer/answer over QR codes.
+Air hockey on two devices. They read each other's QR codes, connect directly, and the two screens become one table. [Open the app](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)
 
-## What's included
+## How to play
 
-This is the initial scaffold generated from turbowarp-app-template. Use-case-specific features are not implemented.
+1. Open the [top page](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/) on both devices and choose how to connect.
+   - **[Rear cameras](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/rear/)**: for phones and tablets in the hand. One device shows its QR codes and the other films them, and then they change roles.
+   - **[Front cameras, face to face](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/face/)**: for laptops, or tablets on a stand. Put the screens opposite each other, and the rest is automatic.
+2. Once connected, put the upper edges of the two devices together and press Start on either of them.
+3. Move your mallet with a finger or the mouse, and hit the puck into the other screen. The first to score 5 wins.
+4. Leave the game with "←" to see the record of the connection: how long it took, the delay, the speed, and more.
 
-- Mode selection, guidance, and error display built on the shared app-shell.
-- Unpacked SB3 sources plus a startup-check script that updates a state variable when the green flag is clicked.
-- Builds for the SB3 and the distribution page, SHA-256 recording, and CI.
+No app and no account needed. Both devices have to be on a network that lets devices talk to each other, which guest and school Wi-Fi may not do.
 
-The distribution page does not embed the TurboWarp player; it offers the startup-check SB3 for download. Run `build:sb3` before downloading from the dev server.
+The connection lives in this page only. It cannot be handed over to another app or SB3 project.
 
-## Planned
+## How it works
 
-- Complete the round-trip pairing of the webrtc-qrcode-pairing extension, driven from both the hub side and the camera side.
-- Display split QR codes with part advancing, and show receive progress (parts acquired, parts required, parts still missing).
-- Confirm that an answer photographed on a smartphone can be read back. Require no dedicated app and no network.
-- Show QR read completion and WebRTC connection establishment as two separate states.
-- Allow cancel, retry, and timeout, and confirm that a stale QR is never applied to a newer pairing.
-
-## Modes
-
-- **Hub side**: Displays the split QR codes for the offer, and reads the answer QR brought to it with the camera.
-- **Camera side**: Reads the offer QR with the camera, and displays the split QR codes for the answer on screen.
-
-## Dependencies and responsibilities
-
-- webrtc-qrcode-pairing: the QR carrier format, split display, reassembly, and pairing progress and state.
-- webrtc: offer/answer creation and acceptance, ICE, and connection state.
-- zxing: QR decoding from camera frames.
-- camera-source: camera acquisition and selection, and frame access.
-
-The only actual dependency is turbowarp-app-shell 0.3.0 in package.json. The use-case-specific connections above are planned, and do not rely on any unreleased early extension. When one is added, its exact version, artifact hash, API manifest, and evaluation order will be pinned.
+- QR codes carry the WebRTC offer and answer. The puck and the score go straight from device to device over a data channel, without a server.
+- The device that has the puck on its half computes how it moves, and hands it over at the centre line. Hitting it on your own screen never waits for the network.
+- Splitting, reassembling and checking the QR codes is the work of [turbowarp-webrtc-qrcode-pairing](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing), whose implementation is used as is and not repeated here.
 
 ## Layout and development
 
@@ -52,35 +39,22 @@ pnpm check
 pnpm dev
 ```
 
-- `config/app.json`: name, modes, description, and planned work.
-- `config/feature-flags.ts`: experimental feature flags, fixed at startup and OFF by default.
-- `scripts/project.ts`: the source of truth for the startup-check SB3.
-- `apps/main/source`: the unpacked SB3 sources, generated at build time (not tracked by Git).
-- `src`: the distribution page built on the shared shell.
-- `public/downloads`: the generated SB3 and release.json.
-- `dist`: build output for the distribution page and downloads.
+- `index.html`, `rear/`, `face/`: the top page and the two ways to connect.
+- `src/hockey.ts`: the rules and the motion. `src/hockey-view.ts`: drawing, input and sound. `src/together.ts`: the link to the connection.
+- `src/peer.ts`, `src/handshake.ts`, `src/collect.ts` and others: connecting and reading the codes.
+- `src/messages-ja.ts`, `src/messages-en.ts`: the texts. The language of the browser decides.
+- `dist`: the build, which is published to GitHub Pages from `main`.
 
-`pnpm build` generates `apps/main/source` from `project.ts`, then packs it with sb3-toolchain. The generated sources, SB3 files and `dist` are not tracked by Git.
+The camera needs HTTPS anywhere but on `localhost`.
 
-## Staged rollout and acceptance criteria
+## SB3 version (not implemented)
 
-1. In the related GitHub Issue, settle what to extract from the existing implementation, its dependencies, the DoD, and the rollback path.
-2. Add the use-case-specific path behind a flag that is OFF by default, and replace the existing path with delegation.
-3. Record error, latency, stalls, and recovery in hardware integration testing.
-4. Do not reimplement the core extension's algorithms inside the app.
-
-The DoD for the initial scaffold is: `pnpm check` passes, the SB3 updates its state on the green flag, and the distribution page shows the description, mode selection, and SB3 download. Real-device verification of camera-based features has not been performed.
-
-## Rollback and task management
-
-New paths are stopped by turning their flag OFF in `config/feature-flags.ts`, and compatibility reads for the old app path are kept during migration. Turning the initial flags ON does not implement any use-case-specific feature.
-
-GitHub Issues are the source of truth for progress, recording start/done/blocked. This README is a local draft; nothing has been posted to Issues, pushed, or published.
+There is no SB3 project that does the same yet. `config/`, `scripts/project.ts` and the generated `apps/main/source` are its scaffold: `pnpm build` makes an SB3 that only updates a state variable on the green flag. The plan is in [issue #1](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing-app/issues/1).
 
 ## Origin
 
-The shared structure is extracted from the kamishibai (picture-story) app and realtime-motion-capture-app. See the [extraction notes](docs/extraction.md) (Japanese) for details.
+The pages came from `connection-check/` of turbowarp-webrtc-qrcode-pairing. The SB3 scaffold is extracted from the kamishibai (picture-story) app and realtime-motion-capture-app. See the [extraction notes](docs/extraction.md) (Japanese) for details.
 
 ## License
 
-MPL-2.0. The package is private in its initial state.
+MPL-2.0.

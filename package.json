@@ -3,7 +3,7 @@
   "version": "0.7.0",
   "private": true,
   "type": "module",
-  "description": "QRコードでWebRTCのOffer／Answerを搬送し、2台の端末のペアリングを検証するアプリです。",
+  "description": "2台の端末をQRコードで直接つなぎ、2つの画面を1つの台にしてエアホッケーで遊ぶアプリです。",
   "license": "MPL-2.0",
   "author": {
     "name": "Hiroya Kubo",
@@ -31,7 +31,9 @@
     "template:init": "node scripts/init-app.ts"
   },
   "dependencies": {
-    "@kubohiroya/turbowarp-app-shell": "^0.6.1"
+    "@kubohiroya/qrcode-structured-append": "0.3.0",
+    "@kubohiroya/turbowarp-webrtc-qrcode-pairing": "0.8.2",
+    "zxing-wasm": "3.1.8"
   },
   "devDependencies": {
     "@kubohiroya/sb3-toolchain": "^0.39.0",

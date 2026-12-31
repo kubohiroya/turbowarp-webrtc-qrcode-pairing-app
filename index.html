@@ -1,13 +1,257 @@
 <!doctype html>
-<html lang="ja">
+<html lang="en">
   <head>
-    <meta charset="UTF-8" />
+    <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <link rel="icon" href="data:," />
-    <title>TurboWarp App</title>
+    <meta name="robots" content="noindex" />
+    <title data-text="checkTitle"></title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        box-sizing: border-box;
+        display: grid;
+        gap: 1rem;
+        margin: 0 auto;
+        max-width: 74rem;
+        padding: 0.5rem 1rem;
+      }
+      h1 {
+        font-size: 1.4rem;
+        line-height: 1.35;
+        margin: 0;
+      }
+      header p {
+        margin: 0.25rem 0 0;
+      }
+      #table svg {
+        display: block;
+        margin: 0.5rem auto 0;
+        max-height: 9rem;
+        max-width: 100%;
+      }
+      #table .puck {
+        animation: 3.2s linear infinite puck;
+      }
+      #table .left {
+        animation: 3.2s ease-in-out infinite left;
+      }
+      #table .right {
+        animation: 3.2s ease-in-out infinite right;
+      }
+      /* Off one mallet, over the line between the devices, off the wall, and back. */
+      @keyframes puck {
+        0%,
+        100% {
+          transform: translate(48px, 50px);
+        }
+        25% {
+          transform: translate(140px, 13px);
+        }
+        50% {
+          transform: translate(212px, 42px);
+        }
+        75% {
+          transform: translate(130px, 87px);
+        }
+      }
+      @keyframes left {
+        0%,
+        100% {
+          transform: translate(34px, 50px);
+        }
+        12% {
+          transform: translate(40px, 48px);
+        }
+        50% {
+          transform: translate(26px, 60px);
+        }
+      }
+      @keyframes right {
+        0%,
+        100% {
+          transform: translate(236px, 55px);
+        }
+        50% {
+          transform: translate(226px, 42px);
+        }
+        62% {
+          transform: translate(220px, 44px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #table .puck,
+        #table .left,
+        #table .right {
+          animation-play-state: paused;
+        }
+      }
+      #share {
+        font-weight: 600;
+        margin: 0;
+        text-align: center;
+      }
+      #share-code {
+        background: #fff;
+        display: block;
+        height: 12rem;
+        margin: 0.25rem auto 0;
+        width: 12rem;
+      }
+      #share-code svg {
+        display: block;
+        height: 100%;
+        width: 100%;
+      }
+      #modes {
+        display: grid;
+        gap: 1rem;
+      }
+      /* Side by side, the same row of both modes stands at the same height. */
+      @media (min-width: 44rem) {
+        main {
+          grid-template-columns: 1fr auto;
+          row-gap: 0.75rem;
+        }
+        header {
+          align-self: center;
+        }
+        #share {
+          grid-area: 1 / 2;
+        }
+        #share-code {
+          height: 8rem;
+          width: 8rem;
+        }
+        #modes {
+          grid-column: 1 / -1;
+        }
+        #modes {
+          grid-template: repeat(7, auto) / 1fr 1fr;
+          row-gap: 0;
+        }
+        .mode {
+          grid-row: span 7;
+          grid-template-rows: subgrid;
+        }
+      }
+      .mode {
+        border: 2px solid #94a3b8;
+        border-radius: 0.75rem;
+        display: grid;
+        padding: 0.75rem 1rem;
+      }
+      .mode h2 {
+        font-size: 1.2rem;
+        line-height: 1.35;
+        margin: 0 0 0.5rem;
+        text-align: center;
+      }
+      .scene {
+        padding-bottom: 0.5rem;
+      }
+      .scene svg {
+        display: block;
+        margin: 0 auto;
+        max-height: 7.5rem;
+        max-width: 100%;
+      }
+      .mode dl,
+      .mode dl > div {
+        display: contents;
+      }
+      .mode .row {
+        border-top: 1px solid #94a3b8;
+        display: block;
+        padding: 0.5rem 0;
+      }
+      .mode dt {
+        font-size: 0.85rem;
+        opacity: 0.75;
+      }
+      .mode dd {
+        font-weight: 600;
+        margin: 0;
+      }
+      .mode a {
+        align-self: end;
+        background: #1d4ed8;
+        border-radius: 0.5rem;
+        color: #fff;
+        font-weight: 700;
+        margin-top: 0.5rem;
+        padding: 0.75rem;
+        text-align: center;
+        text-decoration: none;
+      }
+    </style>
   </head>
   <body>
-    <main id="app"></main>
-    <script type="module" src="/src/main.ts"></script>
+    <main>
+      <header>
+        <h1 data-text="checkTitle"></h1>
+        <p data-text="checkIntro"></p>
+        <div id="table"></div>
+      </header>
+      <div id="modes">
+        <section class="mode" aria-labelledby="rear">
+          <h2 id="rear" data-text="rearMode"></h2>
+          <div class="scene" id="rear-scene"></div>
+          <dl>
+            <div class="row">
+              <dt data-text="suitedTo"></dt>
+              <dd data-text="rearSuitedTo"></dd>
+            </div>
+            <div class="row">
+              <dt data-text="howItConnects"></dt>
+              <dd data-text="rearHow"></dd>
+            </div>
+            <div class="row">
+              <dt data-text="whatYouDo"></dt>
+              <dd data-text="rearDo"></dd>
+            </div>
+            <div class="row">
+              <dt data-text="howToStart"></dt>
+              <dd data-text="rearStart"></dd>
+            </div>
+          </dl>
+          <a href="./rear/" data-text="openRearMode"></a>
+        </section>
+        <section class="mode" aria-labelledby="face">
+          <h2 id="face" data-text="faceMode"></h2>
+          <div class="scene" id="face-scene"></div>
+          <dl>
+            <div class="row">
+              <dt data-text="suitedTo"></dt>
+              <dd data-text="faceSuitedTo"></dd>
+            </div>
+            <div class="row">
+              <dt data-text="howItConnects"></dt>
+              <dd data-text="faceHow"></dd>
+            </div>
+            <div class="row">
+              <dt data-text="whatYouDo"></dt>
+              <dd data-text="faceDo"></dd>
+            </div>
+            <div class="row">
+              <dt data-text="howToStart"></dt>
+              <dd data-text="faceStart"></dd>
+            </div>
+          </dl>
+          <a href="./face/" data-text="openFaceMode"></a>
+        </section>
+      </div>
+      <figure id="share">
+        <figcaption data-text="openElsewhere"></figcaption>
+        <div id="share-code" role="img" data-label="pageAddressCode"></div>
+      </figure>
+    </main>
+    <script type="module" src="./src/top.ts"></script>
   </body>
 </html>

@@ -8,9 +8,15 @@ importers:
 
   .:
     dependencies:
-      '@kubohiroya/turbowarp-app-shell':
-        specifier: ^0.6.1
-        version: 0.6.1
+      '@kubohiroya/qrcode-structured-append':
+        specifier: 0.3.0
+        version: 0.3.0
+      '@kubohiroya/turbowarp-webrtc-qrcode-pairing':
+        specifier: 0.8.2
+        version: 0.8.2
+      zxing-wasm:
+        specifier: 3.1.8
+        version: 3.1.8(@types/emscripten@1.41.6)
     devDependencies:
       '@eslint/js':
         specifier: 9.39.5
@@ -125,14 +131,14 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
+  '@kubohiroya/qrcode-structured-append@0.3.0':
+    resolution: {integrity: sha512-6F8XFMjNqU6BCaajTMbg76JIaY7+IujGcp85h1uMdoCZx3zsbG5JCTdjcgtYYKYnF2GeGeWCQqu8CwriBbVOMg==}
+    engines: {node: '>=24'}
+
   '@kubohiroya/sb3-toolchain@0.39.0':
     resolution: {integrity: sha512-OsSnTcNa6Em+siRI0x/TyrfUfxxAGBCrIMxJXw0niOy6M+wOkW8vg+xOEQN31V6hnuDA+YslV2oQWm8WdL6XRw==}
     engines: {node: ^22.18.0 || >=24}
     hasBin: true
-
-  '@kubohiroya/turbowarp-app-shell@0.6.1':
-    resolution: {integrity: sha512-IHJWp9QGjQfGyS/et3YFQgsKwaHqEEFMPJw/yXY6mmcaLiscPdfI9BF1uFEeVzjuQU1aq7EiiaGu2UBDEWoFvQ==}
-    engines: {node: '>=24'}
 
   '@kubohiroya/turbowarp-extension-loader@0.19.2':
     resolution: {integrity: sha512-SaoeVctcDGupCs73X46Q/vhZLVCMNt+GztX2JYMwr7XSaV17/RuTu+FwCFynBWWtibF8OggGuHzfY74zWUojnw==}
@@ -152,6 +158,21 @@ packages:
       react: ^16.14.0 || ^17 || ^18 || ^19
     peerDependenciesMeta:
       react:
+        optional: true
+
+  '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.8.2':
+    resolution: {integrity: sha512-MjHZhoIN+Fw2PmRYeNnix+tXcLDGWIBR95z9OhEr8Bqlb8ASx23mMbdgvIobGxhYlBLLuYUjsGrDIa5rej2v9Q==}
+    engines: {node: '>=24'}
+    peerDependencies:
+      '@kubohiroya/turbowarp-camera-source': ^0.26.2
+      '@kubohiroya/turbowarp-webrtc': ^0.9.2
+      '@kubohiroya/turbowarp-zxing': ^0.12.0
+    peerDependenciesMeta:
+      '@kubohiroya/turbowarp-camera-source':
+        optional: true
+      '@kubohiroya/turbowarp-webrtc':
+        optional: true
+      '@kubohiroya/turbowarp-zxing':
         optional: true
 
   '@napi-rs/wasm-runtime@1.2.6':
@@ -390,6 +411,9 @@ packages:
 
   '@types/deep-eql@4.0.2':
     resolution: {integrity: sha512-c9h9dVVMigMPc4bwTvC5dxqtqJZwQPePsWjPlpSOnojbor6pGqdk541lfA7AqFQr5pB1BRdq0juY9db81BwyFw==}
+
+  '@types/emscripten@1.41.6':
+    resolution: {integrity: sha512-uN+9i8bFT5CUcZfyIEYDrSueACEyKGbUs5kC/72DGlZZoinh84sJfVV0i8UOJD1asdzkvLPBRrKs41kZ8MdEXg==}
 
   '@types/estree@1.0.9':
     resolution: {integrity: sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg==}
@@ -1137,6 +1161,11 @@ packages:
     resolution: {integrity: sha512-rVksvsnNCdJ/ohGc6xgPwyN8eheCxsiLM8mxuE/t/mOVqJewPuO1miLpTHQiRgTKCLexL4MeAFVagts7HmNZ2Q==}
     engines: {node: '>=10'}
 
+  zxing-wasm@3.1.8:
+    resolution: {integrity: sha512-FpxLK7/lfZrlnmqoRUZd+4qpVlYabsuPx6tRxzN7V/E9IwijQ1dOJSlJGHoA2Yc62hkdvzDD8+qjRPGUx+5j+g==}
+    peerDependencies:
+      '@types/emscripten': '>=1.39.6'
+
 snapshots:
 
   '@borewit/text-codec@0.2.3': {}
@@ -1230,6 +1259,8 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
+  '@kubohiroya/qrcode-structured-append@0.3.0': {}
+
   '@kubohiroya/sb3-toolchain@0.39.0(supports-color@7.2.0)':
     dependencies:
       '@kubohiroya/turbowarp-extension-loader': 0.19.2
@@ -1248,8 +1279,6 @@ snapshots:
       - react
       - supports-color
 
-  '@kubohiroya/turbowarp-app-shell@0.6.1': {}
-
   '@kubohiroya/turbowarp-extension-loader@0.19.2': {}
 
   '@kubohiroya/turbowarp-extension-manifest@0.10.2': {}
@@ -1260,6 +1289,10 @@ snapshots:
     dependencies:
       '@kubohiroya/turbowarp-extension-loader': 0.19.2
       '@turbowarp/jszip': 3.12.0
+
+  '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.8.2':
+    dependencies:
+      '@kubohiroya/qrcode-structured-append': 0.3.0
 
   '@napi-rs/wasm-runtime@1.2.6(@emnapi/core@2.0.0-beta.2)(@emnapi/runtime@2.0.0-beta.2)':
     dependencies:
@@ -1398,6 +1431,8 @@ snapshots:
       assertion-error: 2.0.1
 
   '@types/deep-eql@4.0.2': {}
+
+  '@types/emscripten@1.41.6': {}
 
   '@types/estree@1.0.9': {}
 
@@ -2073,3 +2108,7 @@ snapshots:
   yaml@2.9.1: {}
 
   yocto-queue@0.1.0: {}
+
+  zxing-wasm@3.1.8(@types/emscripten@1.41.6):
+    dependencies:
+      '@types/emscripten': 1.41.6
