@@ -8,7 +8,7 @@ import {
   type Square,
 } from './code-place.js';
 import { Chime, connectedNotes, readingNotes } from './chime.js';
-import { drawProgress, flash, vibrate } from './feedback.js';
+import { drawProgress, flash, vibrate, vibrateSight } from './feedback.js';
 import { FaceHandshake } from './handshake.js';
 import type { CheckPeer } from './peer.js';
 import { formatRecord, type CheckRecord } from './record.js';
@@ -20,6 +20,7 @@ import {
   type SeenCode,
 } from './scanner.js';
 import { countCandidates } from './signal.js';
+import { Sight } from './sight.js';
 import { Together } from './together.js';
 import { labelTurnButton } from './turn-button.js';
 import { messages, translatePage } from './i18n.js';
@@ -198,6 +199,7 @@ function stop(): void {
   clearTimeout(connectTimer);
   handshake?.stop();
   scanner.close();
+  chime.hum(false);
   together.close();
   peer?.close();
   peer = undefined;
@@ -355,6 +357,7 @@ async function start(): Promise<void> {
         clearInterval(ticking);
         handshake?.stop();
         scanner.close();
+        chime.hum(false);
         setStep('done', messages.faceDone, messages.faceConnected);
         showBanner(messages.connectedBanner);
         flash(element('flash'), true);
@@ -385,7 +388,19 @@ async function start(): Promise<void> {
     return peer;
   };
   let wasLost = false;
+  const sight = new Sight({
+    beat: () => {
+      flash(element('flash'), false);
+      vibrateSight(true);
+    },
+    found: () => chime.hum(true),
+    gone: () => {
+      chime.hum(false);
+      vibrateSight(false);
+    },
+  });
   handshake = new FaceHandshake({
+    onSight: () => sight.seen(),
     page: page(),
     maxVersion: mine.maxVersion,
     createOffer: () => link().createOffer(),
@@ -427,6 +442,7 @@ async function start(): Promise<void> {
       );
       flash(element('flash'), whole);
       mine.vibration = vibrate(whole);
+      sight.rest(whole);
       void chime.play(readingNotes(received, whole));
       if (whole) {
         mine.readCodes = required;
@@ -442,6 +458,7 @@ async function start(): Promise<void> {
   let seconds = 0;
   ticking = setInterval(() => {
     handshake?.tick();
+    sight.tick();
     const left = Math.ceil(
       (handshake?.isSeen ? handshake.remainingMs : 0) / 1000,
     );

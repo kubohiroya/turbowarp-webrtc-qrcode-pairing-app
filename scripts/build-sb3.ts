@@ -1,38 +1,31 @@
+// SPDX-License-Identifier: MPL-2.0
 import { execFileSync } from 'node:child_process';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-const output = 'public/downloads/app.sb3';
-await mkdir('public/downloads', { recursive: true });
-// apps/main/source is not tracked: it is generated here, every build, from
-// scripts/project.ts.
-execFileSync(process.execPath, ['scripts/generate-source.ts'], {
-  stdio: 'inherit',
-});
-execFileSync('pnpm', ['exec', 'sb3-toolchain', 'check', 'apps/main/source'], {
-  stdio: 'inherit',
-});
-execFileSync(
-  'pnpm',
-  [
-    'exec',
-    'sb3-toolchain',
-    'build',
-    'apps/main/source',
-    '--output',
-    output,
-    '--yes',
-  ],
-  { stdio: 'inherit' },
-);
-const bytes = await readFile(output);
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { generateSource, VARIANTS } from './generate-source.ts';
+
+const toolchain = (...args: string[]): void => {
+  execFileSync('pnpm', ['exec', 'sb3-toolchain', ...args], {
+    stdio: 'inherit',
+  });
+};
+const downloads = 'public/downloads';
+// Neither the sources nor the results are tracked: both are made here, every time.
+await rm(downloads, { recursive: true, force: true });
+await rm('apps/main/source', { recursive: true, force: true });
+await mkdir(downloads, { recursive: true });
+const files = [];
+for (const name of Object.keys(VARIANTS)) {
+  const source = await generateSource(name);
+  const file = `${name}.sb3`;
+  toolchain('check', source);
+  toolchain('build', source, '--output', `${downloads}/${file}`, '--yes');
+  const sha256 = createHash('sha256')
+    .update(await readFile(`${downloads}/${file}`))
+    .digest('hex');
+  files.push({ file, sha256 });
+}
 await writeFile(
-  'public/downloads/release.json',
-  JSON.stringify(
-    {
-      file: 'app.sb3',
-      sha256: createHash('sha256').update(bytes).digest('hex'),
-    },
-    null,
-    2,
-  ) + '\n',
+  `${downloads}/release.json`,
+  JSON.stringify({ files }, null, 2) + '\n',
 );

@@ -21,6 +21,8 @@
 
 ここでつないだ接続は、このページの中だけで使えます。別のアプリやSB3作品には引き継げません。
 
+向かい合わせモードでは、相手のQRコードを読めている間、画面の枠が緑に光り、0.5秒ごとに短く1回振動し、上がり続けるように聞こえる音（シェパード・トーン、無限音階）が鳴ります。外れると2回続けて振動し、音も止まります。振動するのはAndroidの一部のブラウザーだけで、iPhoneとiPadでは緑の枠と音だけになります。
+
 ## しくみ
 
 - WebRTCのOfferとAnswerをQRコードで運びます。パックの位置と得点は、サーバーを通さず、2台の間のデータチャンネルで直接やり取りします。
@@ -39,7 +41,7 @@ pnpm check
 pnpm dev
 ```
 
-- `index.html`、`rear/`、`face/`：トップページと2つのつなぎ方。
+- `index.html`、`rear/`、`face/`：トップページと2つのつなぎ方。`plus/`：TurboWarp Plus版の案内と、作品を開くページ。
 - `src/hockey.ts`：エアホッケーの計算。`src/hockey-view.ts`：描画・操作・音。`src/together.ts`：接続とのつなぎ。
 - `src/peer.ts`、`src/handshake.ts`、`src/collect.ts`など：接続とQRコードの読み取り。
 - `src/messages-ja.ts`、`src/messages-en.ts`：日本語と英語の文言。ブラウザーの言語で切り替わります。
@@ -47,9 +49,15 @@ pnpm dev
 
 カメラを使うため、`localhost`以外ではHTTPSで開く必要があります。
 
-## SB3版（未実装）
+## TurboWarp Plus版
 
-同じことを行うSB3作品は、まだありません。`config/`、`scripts/project.ts`、`apps/main/source`（生成物）は、そのためのひな形です。`pnpm build`は、緑の旗で状態変数を更新するだけのSB3を作ります。予定は[Issue #1](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing-app/issues/1)にあります。
+同じ遊びを、Scratchと同じブロックで組んだSB3作品です。[案内のページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/plus/)から、遊ぶ、TurboWarp Plus Editorでブロックを見る、ダウンロードする、のどれかを選べます。
+
+- `air-hockey.sb3`と`air-hockey-reader.sb3`は背面カメラ、`air-hockey-face.sb3`は前面カメラの向かい合わせで始まります。違いは変数「最初の画面」だけです。
+- `scripts/project.ts`がブロックの正本です。`scripts/sb3/`に、ブロックの書き方、絵、音、文言があります。`pnpm build:sb3`が`public/downloads/`に作品を作ります（どちらの生成物もGitには入れません）。
+- 大きさや速さなどの数値は`src/hockey.ts`と共用します。動きの計算はブロックで書き直しているので、変えるときは両方を直します。
+- TurboWarp Plusの機能拡張は、公開版を変えずに作品へ埋め込みます。TurboWarp公式ギャラリーの「振動」と「一時変数」は、開くときに`extensions.turbowarp.org`から読み込みます。
+- 向かい合わせでは、HTML版にあるカメラの映像と、QRコードの大きさの調整はありません。ページ版とブロック版の間では、つなげません。
 
 ## 抽出元
 

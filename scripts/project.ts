@@ -1,88 +1,1798 @@
 // SPDX-License-Identifier: MPL-2.0
+/**
+ * Air hockey on two devices, made of Scratch blocks. It is the same game as on the page (src/), with
+ * the same screens on the way to it. The QR codes and the connection are the work of the extensions.
+ */
 import { createHash } from 'node:crypto';
-export const backdrop =
-  '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#152033"/></svg>\n';
-export const assetId = createHash('md5').update(backdrop).digest('hex');
-export function createProject(title: string) {
-  return {
-    targets: [
-      {
-        isStage: true,
-        name: 'Stage',
-        variables: { appStatus: ['app status', '初期雛形'] },
-        lists: {},
-        broadcasts: {},
-        blocks: {
-          start: {
-            opcode: 'event_whenflagclicked',
-            next: 'ready',
-            parent: null,
-            inputs: {},
-            fields: {},
-            shadow: false,
-            topLevel: true,
-            x: 48,
-            y: 48,
-          },
-          ready: {
-            opcode: 'data_setvariableto',
-            next: null,
-            parent: 'start',
-            inputs: {
-              VALUE: [
-                1,
-                [
-                  10,
-                  `${title}: 初期雛形を起動しました。機能本体は未実装です。`,
-                ],
-              ],
-            },
-            fields: { VARIABLE: ['app status', 'appStatus'] },
-            shadow: false,
-            topLevel: false,
-          },
-        },
-        comments: {},
-        currentCostume: 0,
-        costumes: [
-          {
-            assetId,
-            name: 'background',
-            bitmapResolution: 1,
-            md5ext: `${assetId}.svg`,
-            dataFormat: 'svg',
-            rotationCenterX: 240,
-            rotationCenterY: 180,
-          },
+import {
+  BOUNCE,
+  GLIDE,
+  GOAL,
+  LENGTH,
+  MALLET,
+  MALLET_SPEED,
+  MAX_SPEED,
+  PUCK,
+  SLOW,
+  STEP,
+  STUCK_SECONDS,
+  TO_WIN,
+  WIDTH,
+} from '../src/hockey.ts';
+import type { Device } from '../src/two-devices.ts';
+import * as art from './sb3/art.ts';
+import {
+  add,
+  block,
+  change,
+  clear,
+  compile,
+  condition,
+  costume,
+  define,
+  either,
+  go,
+  hide,
+  item,
+  menu,
+  play,
+  repeat,
+  send,
+  set,
+  show,
+  until,
+  wait,
+  waitUntil,
+  when,
+  when_ as given,
+  whenClicked,
+  whenFlag,
+  x,
+  type Block,
+  type Input,
+  type Script,
+} from './sb3/blocks.ts';
+import { ROUND_SECONDS } from '../src/shepard.ts';
+import { shepard, wav, type Tone } from './sb3/sounds.ts';
+import { LANGUAGES, words, type Language } from './sb3/words.ts';
+
+export interface Variant {
+  /** Where the device begins: 1 shows its code first, A reads first, and the last one faces an equal. */
+  readonly first: '1' | 'A' | '向かい合わせ';
+}
+/** What the code on screen 1 opens: the variant that begins with screen A. */
+export const READER_ADDRESS =
+  'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/plus/a/';
+
+/** What a device shows that looks for another one, so that any camera app can open the project. */
+export const FACE_ADDRESS =
+  'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/plus/face/';
+/** Seconds without the other code after which it is out of sight, and after which connecting is given up. */
+const GONE = 0.8;
+const LOST = 6;
+/** Seconds of seeing each other after which the devices start by themselves. */
+const TOGETHER = 5;
+
+const PAIRING = 'kubohiroyawebrtcqrcodepairing';
+const WEBRTC = 'kubohiroyawebrtc';
+const CAMERA = 'kubohiroyacamerasource';
+const ZXING = 'kubohiroyazxing';
+const DISPLAY = 'kubohiroyaqrdisplay';
+const VIBRATION = 'pwldevvibration';
+const TEMPORARY = 'lmsTempVars2';
+
+// The blocks of the extensions.
+const session = { SESSION: x`セッション` };
+const pairing = (opcode: string, inputs: Record<string, Input> = session) =>
+  block(`${PAIRING}_${opcode}`, inputs);
+const rtc = (opcode: string, inputs: Record<string, Input> = {}) =>
+  block(`${WEBRTC}_${opcode}`, inputs);
+const theCamera = { CAMERA_ID: 'default' };
+const camera = (opcode: string, inputs: Record<string, Input> = {}) =>
+  block(`${CAMERA}_${opcode}`, { ...theCamera, ...inputs });
+const anyCamera = (opcode: string, inputs: Record<string, Input> = {}) =>
+  block(`${CAMERA}_${opcode}`, inputs);
+/** Seconds of vibration and of rest, one after the other. */
+const buzz = (pattern: string): Block =>
+  block(`${VIBRATION}_startPattern`, { PATTERN: pattern });
+const contains = (whole: Input, part: Input) =>
+  condition('operator_contains', { STRING1: whole, STRING2: part });
+
+const VARIABLES: Readonly<Record<string, string | number>> = {
+  最初の画面: '1',
+  画面: '1',
+  言語: 'ja',
+  // Pairing.
+  セッション: 'show',
+  役: 1,
+  読み取り: '',
+  読んだ枚数: 0,
+  カメラ番号: 0,
+  カメラを替えた: 0,
+  読み終わった: 0,
+  期限: 0,
+  // Two devices face to face. A number tells them apart.
+  自分の番号: 0,
+  相手の番号: 0,
+  見える: 0,
+  見られている: 0,
+  用意: 0,
+  見えた時刻: 0,
+  両方の時刻: 0,
+  次の合図: 0,
+  見せている: '',
+  読めた番号: 0,
+  読めた宛先: 0,
+  読めた状態: 0,
+  // The game.
+  カード: '',
+  相手: '',
+  遅れ: 0,
+  回: 0,
+  自分の点: 0,
+  相手の点: 0,
+  持っている: 0,
+  動いている: 0,
+  パックX: 50,
+  パックY: 75,
+  パックvx: 0,
+  パックvy: 0,
+  マレットX: 50,
+  マレットY: 120,
+  マレットvx: 0,
+  マレットvy: 0,
+  狙いX: 50,
+  狙いY: 120,
+  前の時刻: 0,
+  余り: 0,
+  送ってから: 0,
+  止まりかけ: 0,
+  // For the calculation in between.
+  dx: 0,
+  dy: 0,
+  距離: 0,
+  割合: 0,
+  近づく速さ: 0,
+  速さ: 0,
+  番号: 0,
+  語: '',
+  文字: '',
+  空白の数: 0,
+};
+const LISTS = ['受信'];
+const MESSAGES = [
+  '画面が変わった',
+  'QRを見せる',
+  '読み取りを見守る',
+  '台を出す',
+  '数える',
+  'カードが変わった',
+  '見張る',
+  '枠を光らせる',
+];
+
+const openScreen = (name: Input): Block[] => [
+  set('画面', name),
+  send('画面が変わった'),
+];
+const showCard = (name: string): Block[] => [
+  set('カード', name),
+  send('カードが変わった'),
+];
+const timer = block('sensing_timer');
+const cameraRuns = condition(`${CAMERA}_isCameraRunning`, theCamera);
+const showPreview = camera('showCameraPreview', {
+  PREVIEW_FLIP: menu(`${CAMERA}_menu_flips`, 'flips', 'none'),
+});
+/** A camera that runs keeps running whatever device is asked for, so it is stopped first. */
+const turnCamera: Block[] = [
+  camera('stopSharedCamera'),
+  camera('startSharedCamera', {
+    DEVICE_ID: anyCamera('cameraDeviceIdAt', { INDEX: x`カメラ番号` }),
+  }),
+  given(x`not ${cameraRuns}`, camera('startSharedCamera', { DEVICE_ID: '' })),
+];
+const isScreen = (...names: string[]): Input =>
+  names
+    .map((name) => x`画面 = ${name}`)
+    .reduce((one, other) => x`${one} or ${other}`);
+
+// ---------------------------------------------------------------- Stage: from screen to screen
+
+function stageScripts(): Script[] {
+  const tidy = define(
+    '片づける',
+    [],
+    [
+      pairing('cancelPairing', { SESSION: 'show' }),
+      pairing('cancelPairing', { SESSION: 'read' }),
+      rtc('closePeer', { PEER: 'one' }),
+      rtc('closePeer', { PEER: 'two' }),
+      rtc('clearMessages'),
+      camera('hideCameraPreview'),
+      camera('stopSharedCamera'),
+      set('動いている', 0),
+      set('回', 0),
+    ],
+  );
+  const startCamera = define(
+    '名前に %s か %s とあるカメラを始める',
+    ['英語', '日本語'],
+    [
+      camera('startSharedCamera', { DEVICE_ID: '' }),
+      anyCamera('refreshCameraDevices'),
+      set('カメラ番号', 0),
+      set('番号', 1),
+      repeat(
+        anyCamera('cameraDeviceCount'),
+        given(
+          x`カメラ番号 = 0 and (${contains(anyCamera('cameraDeviceLabelAt', { INDEX: x`番号` }), x`#英語`)} or ${contains(anyCamera('cameraDeviceLabelAt', { INDEX: x`番号` }), x`#日本語`)})`,
+          set('カメラ番号', x`番号`),
+        ),
+        change('番号', 1),
+      ),
+      given(
+        x`${cameraRuns} and カメラ番号 > 0 and not (${anyCamera('cameraDeviceIdAt', { INDEX: x`カメラ番号` })} = ${camera('cameraDeviceIdReporter')})`,
+        ...turnCamera,
+      ),
+      given(x`not ${cameraRuns}`, ...openScreen('失敗')),
+    ],
+  );
+  const startRearCamera = [
+    startCamera.call('back', '背面'),
+    given(cameraRuns, showPreview),
+  ];
+  const read = define(
+    '相手のQRコードを読む',
+    [],
+    [
+      set('読んだ枚数', 0),
+      send('読み取りを見守る'),
+      set('読み終わった', 0),
+      // Another camera ends the scan, which then has to begin again.
+      until(
+        x`読み終わった = 1`,
+        waitUntil(cameraRuns),
+        set('カメラを替えた', 0),
+        pairing('scanPairingQrFromCamera', { ...session, ...theCamera }),
+        given(x`カメラを替えた = 0`, set('読み終わった', 1)),
+      ),
+    ],
+  );
+  const connected = condition(`${PAIRING}_isPairingConnected`, session);
+  const waitForOther = define(
+    'つながるのを待つ 最長 %s 秒',
+    ['秒'],
+    [
+      set('期限', x`${timer} + #秒`),
+      waitUntil(
+        x`${connected} or ${pairing('pairingPhase')} = 'failed' or ${pairing('pairingPhase')} = 'expired' or ${timer} > 期限`,
+      ),
+      either(
+        connected,
+        [
+          camera('hideCameraPreview'),
+          camera('stopSharedCamera'),
+          set('相手', pairing('pairingRemotePeer')),
+          play('connected'),
+          buzz('0.12, 0.06, 0.12, 0.06, 0.12, 0.06, 0.24'),
+          rtc('syncClock', { PEER: x`相手` }),
+          set('遅れ', x`${rtc('clockRoundTrip', { PEER: x`相手` })} / 2000000`),
+          ...openScreen('台'),
+          ...showCard('はじめ'),
         ],
-        sounds: [],
-        volume: 100,
-        layerOrder: 0,
-        tempo: 60,
-        videoTransparency: 50,
-        videoState: 'off',
-        textToSpeechLanguage: null,
-      },
+        openScreen('失敗'),
+      ),
     ],
-    monitors: [
-      {
-        id: 'appStatus',
-        mode: 'default',
-        opcode: 'data_variable',
-        params: { VARIABLE: 'app status' },
-        spriteName: null,
-        value: '初期雛形',
-        width: 0,
-        height: 0,
-        x: 10,
-        y: 10,
-        visible: true,
-        sliderMin: 0,
-        sliderMax: 100,
-        isDiscrete: true,
-      },
+  );
+  const startSession = (name: string, role: number, start: Block): Block[] => [
+    set('セッション', name),
+    set('役', role),
+    either(
+      contains(pairing('pairingSessions', {}), name),
+      [pairing('retryPairing')],
+      [start],
+    ),
+  ];
+  const offer = startSession(
+    'show',
+    1,
+    pairing('startOfferPairing', {
+      SESSION: 'show',
+      LOCAL_PEER: 'one',
+      REMOTE_PEER: 'two',
+    }),
+  );
+  const answer = startSession(
+    'read',
+    2,
+    pairing('startAnswerPairing', { SESSION: 'read', LOCAL_PEER: 'two' }),
+  );
+  const backdrop = (name: Input): Block =>
+    block('looks_switchbackdropto', {
+      BACKDROP:
+        typeof name === 'string'
+          ? menu('looks_backdrops', 'BACKDROP', name)
+          : name,
+    });
+  return [
+    {
+      note: '見る人のことばに合わせて、日本語か英語の絵を選びます。',
+      blocks: [
+        whenFlag,
+        set(
+          '自分の番号',
+          block('operator_random', { FROM: 100000, TO: 999999 }),
+        ),
+        set('言語', 'en'),
+        given(
+          x`${contains(block('translate_getViewerLanguage'), 'ja')} or ${contains(block('translate_getViewerLanguage'), '日本')}`,
+          set('言語', 'ja'),
+        ),
+        ...openScreen(x`最初の画面`),
+      ],
+    },
+    {
+      note: 'デバイス1は画面①②③、デバイス2は画面A・Bの順に進みます。QRコードを作る・読む・つなぐのは、機能拡張のブロックです。',
+      blocks: [
+        when('画面が変わった'),
+        backdrop('白'),
+        block('data_hidevariable', {}, { VARIABLE: '読み取り' }),
+        given(
+          isScreen('1', '2', 'A', '向かい合わせ', '合わせる', '失敗'),
+          tidy.call(),
+        ),
+        given(isScreen('2'), ...offer, send('QRを見せる')),
+        given(
+          isScreen('3'),
+          ...startRearCamera,
+          given(cameraRuns, read.call(), waitForOther.call(30)),
+        ),
+        given(
+          isScreen('A'),
+          ...answer,
+          ...startRearCamera,
+          given(
+            cameraRuns,
+            read.call(),
+            waitUntil(
+              x`${pairing('pairingQrPartCount')} > 0 or ${pairing('pairingPhase')} = 'failed'`,
+            ),
+            ...openScreen('B'),
+          ),
+        ),
+        given(
+          isScreen('B'),
+          camera('hideCameraPreview'),
+          camera('stopSharedCamera'),
+          send('QRを見せる'),
+          waitForOther.call(600),
+        ),
+        given(
+          isScreen('合わせる'),
+          set('相手の番号', 0),
+          set('見える', 0),
+          set('見られている', 0),
+          set('用意', 0),
+          set('次の合図', 0),
+          startCamera.call('front', '前面'),
+          given(cameraRuns, send('見張る')),
+        ),
+        given(
+          isScreen('つなぐ'),
+          either(
+            x`自分の番号 > 相手の番号`,
+            [...offer, send('QRを見せる'), read.call(), waitForOther.call(30)],
+            [...answer, read.call(), send('QRを見せる'), waitForOther.call(60)],
+          ),
+        ),
+        given(isScreen('台'), backdrop(x`'台' & 役`), send('台を出す')),
+      ],
+    },
+    { blocks: tidy.script, note: '接続とカメラを、始める前の状態に戻します。' },
+    {
+      blocks: startCamera.script,
+      note: '名前に「back」や「背面」などとあるカメラを選びます。なければ、ブラウザーが選んだカメラを使います。',
+    },
+    { blocks: read.script },
+    {
+      note: 'QRコードを1枚読むたびに、枚数を書き換え、音と振動で知らせます。',
+      blocks: [
+        when('読み取りを見守る'),
+        set('読み取り', 0),
+        block('data_showvariable', {}, { VARIABLE: '読み取り' }),
+        until(
+          x`not (${isScreen('3', 'A', 'つなぐ')})`,
+          given(
+            x`${pairing('pairingReceivedParts')} > 読んだ枚数`,
+            set('読んだ枚数', pairing('pairingReceivedParts')),
+            set(
+              '読み取り',
+              x`読んだ枚数 & ' / ' & ${pairing('pairingRequiredParts')}`,
+            ),
+            either(
+              x`読んだ枚数 = ${pairing('pairingRequiredParts')}`,
+              [
+                play('all read'),
+                buzz('0.12, 0.06, 0.12, 0.06, 0.12, 0.06, 0.24'),
+                set('次の合図', x`${timer} + 1`),
+              ],
+              [play('read'), buzz('0.06'), set('次の合図', x`${timer} + 0.5`)],
+            ),
+          ),
+          wait(0.05),
+        ),
+      ],
+    },
+    {
+      blocks: waitForOther.script,
+      note: 'つながったら、メッセージが届くまでの時間（遅れ）を測ってから台を出します。',
+    },
+  ];
+}
+
+// ---------------------------------------------------------------- Sprites around the codes
+
+const guideScripts: Script[] = [
+  {
+    note: '画面の名前と、だれが見せてだれが撮るかの絵です。',
+    blocks: [
+      when('画面が変わった'),
+      go(0, 0),
+      either(
+        isScreen('台', '合わせる', 'つなぐ'),
+        [hide],
+        [costume(x`言語 & '-' & 画面`), show],
+      ),
     ],
-    extensions: [],
-    meta: { semver: '3.0.0', vm: '11.3.0', agent: 'turbowarp-app-template' },
+  },
+];
+
+/** The drawing of a code begins with `<svg xmlns="…" viewBox="0 0 77 77"`: its width comes after the fourth space. */
+const measure = define(
+  'QRコードの幅を調べる',
+  [],
+  [
+    set('語', ''),
+    set('番号', 1),
+    set('空白の数', 0),
+    until(
+      x`空白の数 > 4 or 番号 > 200`,
+      set(
+        '文字',
+        block('operator_letter_of', {
+          LETTER: x`番号`,
+          STRING: pairing('pairingQrPartSvg', {
+            INDEX: pairing('pairingQrCurrentPart'),
+            ...session,
+          }),
+        }),
+      ),
+      either(
+        x`文字 = ' '`,
+        [change('空白の数', 1)],
+        [given(x`空白の数 = 4`, set('語', x`語 & 文字`))],
+      ),
+      change('番号', 1),
+    ),
+  ],
+  true,
+);
+const codeScripts: Script[] = [
+  {
+    note: '画面①では、相手がこの作品を開くためのQRコードを見せます。',
+    blocks: [
+      when('画面が変わった'),
+      hide,
+      go(0, 82),
+      given(
+        isScreen('1'),
+        costume('address'),
+        block('looks_setsizeto', { SIZE: 100 }),
+        show,
+      ),
+    ],
+  },
+  {
+    note: '接続に使うQRコードは何枚かに分かれています。0.7秒ごとに次の1枚に替えます。',
+    blocks: [
+      when('QRを見せる'),
+      until(
+        // Once connected, there is nothing left to show.
+        x`not (${isScreen('2', 'B', 'つなぐ')}) or ${pairing('pairingQrPartCount')} = 0`,
+        pairing('showNextPairingQrPart'),
+        measure.call(),
+        block('looks_setsizeto', { SIZE: x`${art.CODE} / 語 * 100` }),
+        show,
+        wait(0.7),
+      ),
+      hide,
+      pairing('endPairingQrDisplay'),
+    ],
+  },
+  {
+    blocks: measure.script,
+    note: 'QRコードの絵（SVG）の始めにある幅を読み、いつも同じ大きさで見せます。',
+  },
+];
+
+const buttonScripts: Script[] = [
+  {
+    note: '画面①②、向かい合わせの始め、失敗のあとでは、次に進むボタンです。',
+    blocks: [
+      when('画面が変わった'),
+      hide,
+      go(0, -242),
+      block('looks_setsizeto', { SIZE: 100 }),
+      given(
+        isScreen('1', '2', '向かい合わせ', '失敗'),
+        costume(x`言語 & '-' & 画面`),
+        show,
+      ),
+    ],
+  },
+  {
+    note: '向かい合わせでは、互いに読めている間だけ押せます。',
+    blocks: [
+      when('見張る'),
+      costume(x`言語 & '-合わせる'`),
+      until(
+        x`not (${isScreen('合わせる')})`,
+        either(x`見られている = 1 and 用意 = 0`, [show], [hide]),
+      ),
+      given(isScreen('つなぐ'), hide),
+    ],
+  },
+  {
+    note: '台の上では、カードのボタンです。',
+    blocks: [
+      when('カードが変わった'),
+      go(0, -58),
+      block('looks_setsizeto', { SIZE: 88 }),
+      either(x`カード = ''`, [hide], [costume(x`言語 & '-' & カード`), show]),
+    ],
+  },
+  {
+    blocks: [
+      whenClicked,
+      either(
+        isScreen('台'),
+        [
+          either(x`カード = '終わり'`, openScreen(x`最初の画面`), [
+            send('はじめる'),
+          ]),
+        ],
+        [
+          either(isScreen('1'), openScreen('2'), [
+            either(isScreen('2'), openScreen('3'), [
+              either(isScreen('向かい合わせ'), openScreen('合わせる'), [
+                either(
+                  isScreen('合わせる'),
+                  [set('用意', 1)],
+                  openScreen(x`最初の画面`),
+                ),
+              ]),
+            ]),
+          ]),
+        ],
+      ),
+    ],
+  },
+];
+
+const backScripts: Script[] = [
+  {
+    blocks: [
+      when('画面が変わった'),
+      either(isScreen('台'), [go(-150, -250)], [go(-150, 249)]),
+      either(isScreen('1', '向かい合わせ'), [hide], [show]),
+    ],
+  },
+  {
+    note: '1つ前の画面に戻ります。台では、相手にやめることを伝えてから戻ります。',
+    blocks: [
+      whenClicked,
+      given(
+        isScreen('台'),
+        rtc('broadcastNetworkMessage', {
+          MESSAGE: 'hockey',
+          PAYLOAD: '|bye|',
+          CHANNEL: 'hockey',
+          PEER: '*',
+        }),
+        wait(0.2),
+      ),
+      either(isScreen('3'), openScreen('2'), [
+        either(isScreen('B'), openScreen('A'), [
+          either(
+            x`最初の画面 = '向かい合わせ'`,
+            openScreen('向かい合わせ'),
+            openScreen('1'),
+          ),
+        ]),
+      ]),
+    ],
+  },
+];
+
+const swapScripts: Script[] = [
+  {
+    note: '先に見せる側と、先に読む側を入れ替えます。',
+    blocks: [
+      when('画面が変わった'),
+      hide,
+      go(56, 249),
+      given(isScreen('1', '2', 'A'), costume(x`言語 & '-' & 画面`), show),
+    ],
+  },
+  {
+    blocks: [
+      whenClicked,
+      either(isScreen('A'), openScreen('2'), openScreen('A')),
+    ],
+  },
+];
+
+const cameraScripts: Script[] = [
+  {
+    note: 'カメラが2台以上あるときは、順に切り替えられます。',
+    blocks: [
+      when('読み取りを見守る'),
+      go(100, -46),
+      given(
+        x`${isScreen('3', 'A')} and ${anyCamera('cameraDeviceCount')} > 1`,
+        costume(x`言語`),
+        show,
+      ),
+    ],
+  },
+  {
+    blocks: [
+      when('見張る'),
+      go(100, 249),
+      given(x`${anyCamera('cameraDeviceCount')} > 1`, costume(x`言語`), show),
+    ],
+  },
+  { blocks: [when('画面が変わった'), hide] },
+  {
+    blocks: [
+      whenClicked,
+      set('カメラ番号', x`カメラ番号 % ${anyCamera('cameraDeviceCount')} + 1`),
+      set('カメラを替えた', 1),
+      ...turnCamera,
+      given(isScreen('3', 'A'), showPreview),
+    ],
+  },
+];
+
+// ---------------------------------------------------------------- Two devices face to face
+
+/**
+ * Both devices show a code and read at the same time. Until they start, the code says
+ * `TWAH`, the own number, the number of the device in sight, and how far this one is:
+ * 1 sees the other, 2 wants to start, 3 has started. Without anyone in sight it is the address.
+ */
+const FACING = 'TWAH';
+const isPaired = condition(`${PAIRING}_isPairingConnected`, session);
+const facingScreens = isScreen('合わせる', 'つなぐ');
+
+const statusScripts: Script[] = [
+  {
+    note: '相手を探す間は、この作品のアドレスと自分の番号をQRコードにして見せます。相手が見えたら、相手の番号と、どこまで進んだか（1:見えた 2:始めたい 3:始めた）を見せます。',
+    blocks: [
+      when('画面が変わった'),
+      block(`${DISPLAY}_hideQrCode`),
+      hide,
+      go(0, 82),
+      set('見せている', ''),
+      until(
+        x`not (${facingScreens})`,
+        either(
+          x`${isScreen('つなぐ')} and ${pairing('pairingQrPartCount')} > 0`,
+          [hide],
+          [
+            either(
+              isScreen('つなぐ'),
+              [set('語', x`${FACING} & 自分の番号 & 相手の番号 & 3`)],
+              [
+                either(
+                  x`見える = 1`,
+                  [
+                    set(
+                      '語',
+                      x`${FACING} & 自分の番号 & 相手の番号 & (用意 + 1)`,
+                    ),
+                  ],
+                  [set('語', x`${FACE_ADDRESS + '#'} & 自分の番号`)],
+                ),
+              ],
+            ),
+            given(
+              x`not (語 = 見せている)`,
+              set('見せている', x`語`),
+              block(`${DISPLAY}_showQrCodeWithin`, {
+                TEXT: x`見せている`,
+                LEVEL: menu(
+                  `${DISPLAY}_menu_errorCorrectionLevels`,
+                  'errorCorrectionLevels',
+                  'M',
+                ),
+                SIZE: art.CODE,
+              }),
+            ),
+            show,
+          ],
+        ),
+      ),
+      block(`${DISPLAY}_hideQrCode`),
+      hide,
+    ],
+  },
+];
+
+function watchScripts(): Script[] {
+  const six = define(
+    '番号を読む %s 文字目から6文字 文 %s',
+    ['始め', '文'],
+    [
+      set('語', ''),
+      set('番号', x`#始め`),
+      repeat(
+        6,
+        set(
+          '語',
+          x`語 & ${block('operator_letter_of', { LETTER: x`番号`, STRING: x`#文` })}`,
+        ),
+        change('番号', 1),
+      ),
+    ],
+    true,
+  );
+  const seen = define(
+    '相手が見えた',
+    [],
+    [
+      set('見える', 1),
+      set('見えた時刻', timer),
+      given(
+        x`not (${timer} < 次の合図)`,
+        either(
+          x`${timer} - 次の合図 < 0.25`,
+          [change('次の合図', 0.5)],
+          [set('次の合図', x`${timer} + 0.5`)],
+        ),
+        block(`${VIBRATION}_start`, { SECONDS: 0.035 }),
+        send('枠を光らせる'),
+      ),
+    ],
+    true,
+  );
+  const understand = define(
+    '読めた文を調べる %s',
+    ['文'],
+    [
+      // 4 is one of the codes that carry the connection.
+      set('読めた番号', 0),
+      set('読めた宛先', 0),
+      set('読めた状態', 4),
+      either(
+        contains(x`#文`, FACE_ADDRESS + '#'),
+        [
+          six.call(FACE_ADDRESS.length + 2, x`#文`),
+          set('読めた番号', x`語`),
+          set('読めた状態', 0),
+        ],
+        [
+          given(
+            contains(x`#文`, FACING),
+            six.call(FACING.length + 1, x`#文`),
+            set('読めた番号', x`語`),
+            six.call(FACING.length + 7, x`#文`),
+            set('読めた宛先', x`語`),
+            set(
+              '読めた状態',
+              block('operator_letter_of', {
+                LETTER: FACING.length + 13,
+                STRING: x`#文`,
+              }),
+            ),
+          ),
+        ],
+      ),
+    ],
+    true,
+  );
+  const answerTo = define(
+    '相手のようすに合わせる',
+    [],
+    [
+      either(
+        isScreen('合わせる'),
+        [
+          either(
+            x`読めた状態 = 4`,
+            [given(x`用意 = 1`, ...openScreen('つなぐ'))],
+            [
+              seen.call(),
+              set('相手の番号', x`読めた番号`),
+              either(
+                x`読めた宛先 = 自分の番号`,
+                [
+                  given(
+                    x`見られている = 0`,
+                    set('見られている', 1),
+                    set('両方の時刻', timer),
+                  ),
+                  given(
+                    x`読めた状態 = 2 or 読めた状態 = 3 and 用意 = 1`,
+                    ...openScreen('つなぐ'),
+                  ),
+                ],
+                [set('見られている', 0), set('用意', 0)],
+              ),
+            ],
+          ),
+        ],
+        [
+          seen.call(),
+          given(
+            // The other device has gone back to looking for this one.
+            x`読めた番号 = 相手の番号 and 読めた状態 < 2`,
+            ...openScreen('合わせる'),
+          ),
+        ],
+      ),
+    ],
+    true,
+  );
+  return [
+    {
+      note: '相手のQRコードを読み続けます。読めている間は、0.5秒ごとに短く1回振動し、画面の枠が緑に光ります。',
+      blocks: [
+        when('見張る'),
+        until(
+          x`not (${facingScreens})`,
+          either(
+            cameraRuns,
+            [
+              block(`${ZXING}_waitForQrTextSetRuntimeVar`, {
+                ...theCamera,
+                RUNTIME_VAR: '読めたQRコード',
+              }),
+              understand.call(
+                block(`${TEMPORARY}_getRuntimeVariable`, {
+                  VAR: '読めたQRコード',
+                }),
+              ),
+              // In a mirror, this device sees itself.
+              given(
+                x`${facingScreens} and not (読めた番号 = 自分の番号)`,
+                answerTo.call(),
+              ),
+            ],
+            [wait(0.1)],
+          ),
+        ),
+      ],
+    },
+    {
+      note: '相手のQRコードが見えなくなったら、2回続けて振動して、あとは黙ります。互いに5秒読めていたら、つなぎ始めます。',
+      blocks: [
+        when('見張る'),
+        go(0, 0),
+        until(
+          x`not (${facingScreens})`,
+          given(
+            x`見える = 1 and ${timer} - 見えた時刻 > ${GONE} and not ${isPaired}`,
+            set('見える', 0),
+            set('見られている', 0),
+            set('用意', 0),
+            set('次の合図', 0),
+            buzz('0.07, 0.11, 0.07'),
+          ),
+          given(
+            x`${isScreen('合わせる')} and 見られている = 1 and ${timer} - 両方の時刻 > ${TOGETHER}`,
+            set('用意', 1),
+          ),
+          given(
+            x`${isScreen('つなぐ')} and 見える = 0 and ${timer} - 見えた時刻 > ${LOST} and not ${isPaired}`,
+            ...openScreen('合わせる'),
+          ),
+          either(
+            isScreen('つなぐ'),
+            [costume(x`言語 & '-つなぐ'`)],
+            [
+              either(
+                x`見られている = 0`,
+                [costume(x`言語 & '-見える' & 見える`)],
+                [
+                  either(
+                    x`用意 = 1`,
+                    [costume(x`言語 & '-用意'`)],
+                    [
+                      costume(
+                        x`言語 & '-あと' & ceiling(${TOGETHER} - (${timer} - 両方の時刻))`,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          show,
+        ),
+        hide,
+      ],
+    },
+    {
+      blocks: [when('画面が変わった'), given(x`not (${facingScreens})`, hide)],
+    },
+    { blocks: answerTo.script },
+    { blocks: seen.script },
+    { blocks: understand.script },
+    { blocks: six.script },
+  ];
+}
+
+const toneScripts: Script[] = [
+  {
+    note: 'どこまでも上がり続けるように聞こえる音（シェパード・トーン、無限音階）です。同じ音を2つの名前で持ち、終わりと始めを重ねて、切れ目なく続けます。',
+    blocks: [
+      when('見張る'),
+      block('sound_stopallsounds'),
+      block('sound_setvolumeto', { VOLUME: 0 }),
+      until(
+        x`not (${facingScreens})`,
+        play('無限音階1'),
+        wait(ROUND_SECONDS),
+        given(facingScreens, play('無限音階2'), wait(ROUND_SECONDS)),
+      ),
+    ],
+  },
+  {
+    note: '相手のQRコードが見えている間だけ、聞こえる大きさにします。',
+    blocks: [
+      when('見張る'),
+      until(
+        x`not (${facingScreens})`,
+        block('sound_changevolumeby', {
+          VOLUME: x`20 * 見える - 10`,
+        }),
+      ),
+      repeat(10, block('sound_changevolumeby', { VOLUME: -10 })),
+    ],
+  },
+];
+
+const frameScripts: Script[] = [
+  {
+    blocks: [
+      when('枠を光らせる'),
+      go(0, 0),
+      block('looks_cleargraphiceffects'),
+      show,
+      wait(0.07),
+      repeat(
+        4,
+        block('looks_changeeffectby', { CHANGE: 25 }, { EFFECT: 'GHOST' }),
+      ),
+      hide,
+    ],
+  },
+];
+
+// ---------------------------------------------------------------- The game
+
+const number = (value: number): Input => value;
+const least = PUCK;
+const most = WIDTH - PUCK;
+
+function puckScripts(): Script[] {
+  const tell = define(
+    '相手に伝える %s %s %s %s %s',
+    ['種類', 'a', 'b', 'c', 'd'],
+    [
+      rtc('broadcastNetworkMessage', {
+        MESSAGE: 'hockey',
+        PAYLOAD: x`'|' & #種類 & '|' & #a & '|' & #b & '|' & #c & '|' & #d & '|'`,
+        CHANNEL: 'hockey',
+        PEER: '*',
+      }),
+    ],
+    true,
+  );
+  const tellPuck = (kind: string): Block =>
+    tell.call(kind, x`パックX`, x`パックY`, x`パックvx`, x`パックvy`);
+  const split = define(
+    '｜で区切って読む %s',
+    ['文'],
+    [
+      clear('受信'),
+      set('語', ''),
+      set('番号', 1),
+      repeat(
+        block('operator_length', { STRING: x`#文` }),
+        either(
+          x`${block('operator_letter_of', { LETTER: x`番号`, STRING: x`#文` })} = '|'`,
+          [add('受信', x`語`), set('語', '')],
+          [
+            set(
+              '語',
+              x`語 & ${block('operator_letter_of', { LETTER: x`番号`, STRING: x`#文` })}`,
+            ),
+          ],
+        ),
+        change('番号', 1),
+      ),
+    ],
+    true,
+  );
+  const serve = define(
+    'パックを置く 自分の側か %s',
+    ['自分'],
+    [
+      set('持っている', x`#自分`),
+      set('止まりかけ', 0),
+      set('パックX', WIDTH / 2),
+      either(
+        x`#自分 = 1`,
+        [set('パックY', LENGTH * 0.45)],
+        [set('パックY', -LENGTH * 0.45)],
+      ),
+      set('パックvx', 0),
+      set('パックvy', 0),
+    ],
+    true,
+  );
+  const begin = define(
+    '第 %s 回を始める',
+    ['回'],
+    [
+      set('回', x`#回`),
+      set('自分の点', 0),
+      set('相手の点', 0),
+      set('動いている', 0),
+      either(x`(#回 + 役) % 2 = 0`, [serve.call(1)], [serve.call(0)]),
+      ...showCard(''),
+      send('数える'),
+    ],
+    true,
+  );
+  const limitX: Block[] = [
+    given(x`パックX < ${least}`, set('パックX', least)),
+    given(x`パックX > ${most}`, set('パックX', most)),
+  ];
+  // The other half is seen from the other end: every value is turned over.
+  const takeOver = define(
+    '相手から聞いた位置に置く',
+    [],
+    [
+      set('パックvx', x`0 - ${item('受信', 5)}`),
+      set('パックvy', x`0 - ${item('受信', 6)}`),
+      set('パックX', x`${WIDTH} - ${item('受信', 3)} + パックvx * 遅れ`),
+      set('パックY', x`0 - ${item('受信', 4)} + パックvy * 遅れ`),
+      ...limitX,
+    ],
+    true,
+  );
+  const whenOver = given(
+    x`自分の点 = ${TO_WIN} or 相手の点 = ${TO_WIN}`,
+    set('動いている', 0),
+    either(x`自分の点 = ${TO_WIN}`, showCard('勝ち'), showCard('負け')),
+  );
+  const receive = define(
+    '届いたメッセージを読む',
+    [],
+    [
+      until(
+        x`not ${condition(`${WEBRTC}_hasMessages`)}`,
+        split.call(rtc('nextMessage')),
+        given(
+          x`${item('受信', 2)} = 'start' and ${item('受信', 3)} > 回`,
+          begin.call(item('受信', 3)),
+        ),
+        given(x`${item('受信', 2)} = 'at' and 持っている = 0`, takeOver.call()),
+        given(
+          x`${item('受信', 2)} = 'pass'`,
+          set('持っている', 1),
+          set('止まりかけ', 0),
+          takeOver.call(),
+        ),
+        given(
+          x`${item('受信', 2)} = 'goal'`,
+          set('自分の点', item('受信', 3)),
+          serve.call(0),
+          play('won'),
+          whenOver,
+        ),
+        given(
+          x`${item('受信', 2)} = 'bye'`,
+          set('動いている', 0),
+          ...showCard('終わり'),
+        ),
+      ),
+    ],
+    true,
+  );
+  const farthest = MALLET_SPEED * STEP;
+  const moveMallet = define(
+    'マレットを進める',
+    [],
+    [
+      set('dx', x`狙いX - マレットX`),
+      set('dy', x`狙いY - マレットY`),
+      set('距離', x`sqrt(dx * dx + dy * dy)`),
+      set('割合', 0.35),
+      given(
+        x`距離 > ${number(farthest)}`,
+        set('割合', x`0.35 * ${number(farthest)} / 距離`),
+      ),
+      set('マレットvx', x`dx * 割合 / ${STEP}`),
+      set('マレットvy', x`dy * 割合 / ${STEP}`),
+      change('マレットX', x`dx * 割合`),
+      change('マレットY', x`dy * 割合`),
+    ],
+    true,
+  );
+  const meetMallet = define(
+    'マレットに当たったら跳ね返る',
+    [],
+    [
+      set('dx', x`パックX - マレットX`),
+      set('dy', x`パックY - マレットY`),
+      set('距離', x`sqrt(dx * dx + dy * dy)`),
+      given(
+        x`距離 < ${PUCK + MALLET}`,
+        either(
+          x`距離 = 0`,
+          [set('dx', 0), set('dy', -1)],
+          [set('dx', x`dx / 距離`), set('dy', x`dy / 距離`)],
+        ),
+        set('パックX', x`マレットX + dx * ${PUCK + MALLET}`),
+        set('パックY', x`マレットY + dy * ${PUCK + MALLET}`),
+        set(
+          '近づく速さ',
+          x`(マレットvx - パックvx) * dx + (マレットvy - パックvy) * dy`,
+        ),
+        given(
+          x`近づく速さ > 0`,
+          change('パックvx', x`${1 + BOUNCE} * 近づく速さ * dx`),
+          change('パックvy', x`${1 + BOUNCE} * 近づく速さ * dy`),
+          set('速さ', x`sqrt(パックvx * パックvx + パックvy * パックvy)`),
+          given(
+            x`速さ > ${MAX_SPEED}`,
+            set('パックvx', x`パックvx * ${MAX_SPEED} / 速さ`),
+            set('パックvy', x`パックvy * ${MAX_SPEED} / 速さ`),
+          ),
+          given(x`近づく速さ > 5`, play('hit')),
+        ),
+      ),
+    ],
+    true,
+  );
+  const bounce = (name: string): Block =>
+    set(name, x`0 - ${{ variable: name }} * ${BOUNCE}`);
+  const meetWalls = define(
+    '壁に当たったら跳ね返る',
+    [],
+    [
+      given(
+        x`パックX < ${least} and パックvx < 0 or パックX > ${most} and パックvx > 0`,
+        given(x`abs(パックvx) > ${SLOW}`, play('wall')),
+        bounce('パックvx'),
+      ),
+      ...limitX,
+      given(
+        x`パックY > ${LENGTH - PUCK} and abs(パックX - ${WIDTH / 2}) > ${(GOAL - PUCK) / 2}`,
+        either(
+          x`パックY > ${LENGTH}`,
+          [
+            // Already between the posts.
+            either(
+              x`パックX < ${WIDTH / 2}`,
+              [set('パックX', (WIDTH - GOAL + PUCK) / 2)],
+              [set('パックX', (WIDTH + GOAL - PUCK) / 2)],
+            ),
+          ],
+          [
+            set('パックY', LENGTH - PUCK),
+            given(
+              x`パックvy > 0`,
+              given(x`パックvy > ${SLOW}`, play('wall')),
+              bounce('パックvy'),
+            ),
+          ],
+        ),
+      ),
+    ],
+    true,
+  );
+  const freeStuck = define(
+    '隅で止まったら真ん中へ戻す',
+    [],
+    [
+      either(
+        x`sqrt(パックvx * パックvx + パックvy * パックvy) < ${SLOW} and (abs(パックX - ${WIDTH / 2}) > ${WIDTH / 4} or abs(パックY - ${LENGTH / 2}) > ${LENGTH / 4})`,
+        [change('止まりかけ', STEP)],
+        [set('止まりかけ', 0)],
+      ),
+      given(
+        x`止まりかけ > ${STUCK_SECONDS}`,
+        set('止まりかけ', 0),
+        set('パックvx', x`(${WIDTH / 2} - パックX) * 0.8`),
+        set('パックvy', x`(${LENGTH / 2} - パックY) * 0.8`),
+      ),
+    ],
+    true,
+  );
+  const glide = Number((GLIDE ** STEP).toFixed(6));
+  const movePuck = define(
+    '自分の側のパックを進める',
+    [],
+    [
+      change('パックX', x`パックvx * ${STEP}`),
+      change('パックY', x`パックvy * ${STEP}`),
+      set('パックvx', x`パックvx * ${glide}`),
+      set('パックvy', x`パックvy * ${glide}`),
+      meetMallet.call(),
+      meetWalls.call(),
+      freeStuck.call(),
+      given(x`パックY < 0`, set('持っている', 0), tellPuck('pass')),
+      given(
+        x`パックY > ${LENGTH + PUCK}`,
+        change('相手の点', 1),
+        serve.call(1),
+        tell.call('goal', x`相手の点`, '', '', ''),
+        play('lost'),
+        whenOver,
+      ),
+    ],
+    true,
+  );
+  const step = define(
+    '240分の1秒進める',
+    [],
+    [
+      moveMallet.call(),
+      given(
+        x`動いている = 1`,
+        either(
+          x`持っている = 1`,
+          [movePuck.call()],
+          [
+            // On the other half it only goes on as last heard of.
+            change('パックX', x`パックvx * ${STEP}`),
+            change('パックY', x`パックvy * ${STEP}`),
+            ...limitX,
+            given(x`パックY > 0`, set('パックY', 0)),
+          ],
+        ),
+      ),
+    ],
+    true,
+  );
+  const aim = define(
+    'マウスか指の位置をねらう',
+    [],
+    [
+      set('狙いX', x`${WIDTH / 2} + ${block('sensing_mousex')} / ${art.SCALE}`),
+      set(
+        '狙いY',
+        x`${LENGTH / 2} - ${block('sensing_mousey')} / ${art.SCALE}`,
+      ),
+      ...(
+        [
+          ['狙いX', WIDTH],
+          ['狙いY', LENGTH],
+        ] as const
+      ).flatMap(([name, size]) => [
+        given(x`${{ variable: name }} < ${MALLET}`, set(name, MALLET)),
+        given(
+          x`${{ variable: name }} > ${size - MALLET}`,
+          set(name, size - MALLET),
+        ),
+      ]),
+    ],
+    true,
+  );
+  return [
+    {
+      note: 'ゲームの本体です。パックが自分の側にある間は、この端末が動きを計算します。真ん中の線を越えたら「pass」を送り、続きは相手の端末が計算します。',
+      blocks: [
+        when('台を出す'),
+        hide,
+        set('前の時刻', timer),
+        set('余り', 0),
+        until(
+          x`not (${isScreen('台')})`,
+          receive.call(),
+          change('余り', x`${timer} - 前の時刻`),
+          change('送ってから', x`${timer} - 前の時刻`),
+          set('前の時刻', timer),
+          // After a pause of the page, the game goes on from where it was.
+          given(x`余り > 0.05`, set('余り', 0.05)),
+          aim.call(),
+          until(x`余り < ${STEP}`, step.call(), change('余り', -STEP)),
+          given(
+            x`送ってから > 0.04 and 動いている = 1 and 持っている = 1`,
+            set('送ってから', 0),
+            tellPuck('at'),
+          ),
+          go(
+            x`(パックX - ${WIDTH / 2}) * ${art.SCALE}`,
+            x`(${LENGTH / 2} - パックY) * ${art.SCALE}`,
+          ),
+          either(x`回 > 0 and パックY > ${-PUCK}`, [show], [hide]),
+          given(
+            x`${rtc('connectionState', { PEER: x`相手` })} = 'failed' and not (カード = '終わり')`,
+            set('動いている', 0),
+            ...showCard('終わり'),
+          ),
+        ),
+        hide,
+      ],
+    },
+    {
+      note: 'どちらかがボタンを押すと、2台とも始まります。',
+      blocks: [
+        when('はじめる'),
+        tell.call('start', x`回 + 1`, '', '', ''),
+        begin.call(x`回 + 1`),
+      ],
+    },
+    { blocks: step.script },
+    { blocks: movePuck.script },
+    {
+      blocks: meetMallet.script,
+      note: 'マレットからパックへの向き（dx, dy）に、近づく速さの分だけ跳ね返します。',
+    },
+    {
+      blocks: meetWalls.script,
+      note: '手前の壁には、ゴールの分だけ穴があいています。',
+    },
+    { blocks: freeStuck.script },
+    {
+      blocks: moveMallet.script,
+      note: '指の位置に少しずつ近づけて、速さがなめらかに出るようにします。',
+    },
+    { blocks: aim.script },
+    { blocks: receive.script },
+    {
+      blocks: takeOver.script,
+      note: '相手とは向きが逆なので、位置も速さも裏返します。届くまでの遅れの分だけ先へ進めます。',
+    },
+    { blocks: split.script },
+    { blocks: tell.script },
+    { blocks: begin.script },
+    { blocks: serve.script },
+  ];
+}
+
+const follow = (...body: Block[]): Block =>
+  until(x`not (${isScreen('台')})`, ...body);
+const malletScripts: Script[] = [
+  {
+    blocks: [
+      when('台を出す'),
+      costume(x`役`),
+      show,
+      follow(
+        go(
+          x`(マレットX - ${WIDTH / 2}) * ${art.SCALE}`,
+          x`(${LENGTH / 2} - マレットY) * ${art.SCALE}`,
+        ),
+      ),
+      hide,
+    ],
+  },
+];
+const arrowScripts: Script[] = [
+  {
+    note: 'パックが相手の側にある間、どこから来そうかを示します。',
+    blocks: [
+      when('台を出す'),
+      follow(
+        go(x`(パックX - ${WIDTH / 2}) * ${art.SCALE}`, 250),
+        block('looks_setsizeto', { SIZE: x`100 + パックY / 2` }),
+        either(
+          x`回 > 0 and パックY < ${-PUCK} and カード = ''`,
+          [show],
+          [hide],
+        ),
+      ),
+      hide,
+    ],
+  },
+];
+const scoreScripts = (name: string, place: number, mine: boolean): Script[] => [
+  {
+    blocks: [
+      when('台を出す'),
+      go(place, 225),
+      block('looks_seteffectto', { VALUE: 45 }, { EFFECT: 'GHOST' }),
+      show,
+      follow(
+        costume(x`${mine ? x`役` : x`3 - 役`} & '-' & ${{ variable: name }}`),
+      ),
+      hide,
+    ],
+  },
+];
+const countScripts: Script[] = [
+  {
+    blocks: [
+      when('数える'),
+      go(0, 0),
+      ...['3', '2', '1'].flatMap((name) => [
+        costume(name),
+        show,
+        play('count'),
+        wait(0.7),
+      ]),
+      hide,
+      given(
+        x`${isScreen('台')} and カード = ''`,
+        play('go'),
+        set('動いている', 1),
+      ),
+    ],
+  },
+  { blocks: [when('画面が変わった'), hide] },
+];
+const cardScripts: Script[] = [
+  {
+    blocks: [
+      when('カードが変わった'),
+      go(0, 0),
+      either(x`カード = ''`, [hide], [costume(x`言語 & '-' & カード`), show]),
+    ],
+  },
+  { blocks: [when('画面が変わった'), given(x`not (${isScreen('台')})`, hide)] },
+];
+
+// ---------------------------------------------------------------- Putting it together
+
+export interface Built {
+  readonly project: Record<string, unknown>;
+  readonly assets: ReadonlyMap<string, Buffer>;
+}
+
+export function createProject({ first }: Variant): Built {
+  const assets = new Map<string, Buffer>();
+  const keep = (data: Buffer, format: string) => {
+    const assetId = createHash('md5').update(data).digest('hex');
+    const md5ext = `${assetId}.${format}`;
+    assets.set(md5ext, data);
+    return { assetId, md5ext, dataFormat: format };
+  };
+  const picture = (name: string, svg: string, scale = 1) => {
+    const [, width = 0, height = 0] = (
+      /viewBox="0 0 ([\d.]+) ([\d.]+)"/.exec(svg) ?? []
+    ).map(Number);
+    if (!width || !height) throw new Error(`No size: ${name}`);
+    return {
+      name,
+      ...keep(Buffer.from(svg), 'svg'),
+      bitmapResolution: scale,
+      rotationCenterX: width / 2,
+      rotationCenterY: height / 2,
+    };
+  };
+  const sound = (name: string, tones: readonly Tone[], loudness?: number) => {
+    const { data, rate, sampleCount } = wav(tones, loudness);
+    return { name, ...keep(data, 'wav'), format: '', rate, sampleCount };
+  };
+  const tone = (name: string) => {
+    const { data, rate, sampleCount } = shepard(0.12);
+    return { name, ...keep(data, 'wav'), format: '', rate, sampleCount };
+  };
+  const known = {
+    variables: new Set(Object.keys(VARIABLES)),
+    lists: new Set(LISTS),
+    messages: new Set([...MESSAGES, 'はじめる']),
+  };
+  type Picture = ReturnType<typeof picture>;
+  type Sound = ReturnType<typeof sound>;
+  const inBoth = (
+    draw: (language: Language) => readonly (readonly [string, string])[],
+  ): Picture[] =>
+    LANGUAGES.flatMap((language) =>
+      draw(language).map(([name, svg]) => picture(`${language}-${name}`, svg)),
+    );
+  let layer = 0;
+  const sprite = (
+    name: string,
+    scripts: readonly Script[],
+    costumes: readonly Picture[],
+    sounds: readonly Sound[] = [],
+  ) => ({
+    isStage: false,
+    name,
+    variables: {},
+    lists: {},
+    broadcasts: {},
+    ...compile(scripts, known),
+    currentCostume: 0,
+    costumes,
+    sounds,
+    volume: 100,
+    layerOrder: ++layer,
+    visible: false,
+    x: 0,
+    y: 0,
+    size: 100,
+    direction: 90,
+    draggable: false,
+    rotationStyle: "don't rotate",
+  });
+  const screens: readonly (readonly [
+    string,
+    string,
+    'title1' | 'title2' | 'title3' | 'titleA' | 'titleB',
+    Device,
+    Device,
+  ])[] = [
+    ['1', '①', 'title1', 1, 1],
+    ['2', '②', 'title2', 1, 1],
+    ['3', '③', 'title3', 1, 2],
+    ['A', 'A', 'titleA', 2, 1],
+    ['B', 'B', 'titleB', 2, 2],
+  ];
+  const digits = [1, 2].flatMap((player) =>
+    Array.from({ length: TO_WIN + 1 }, (_, value) =>
+      picture(
+        `${player}-${value}`,
+        art.digit(String(value), art.COLOURS[player as Device][2], 60),
+      ),
+    ),
+  );
+  const { blocks, comments } = compile(stageScripts(), known);
+  const config = {
+    framerate: 60,
+    width: art.STAGE.width,
+    height: art.STAGE.height,
+  };
+  const stage = {
+    isStage: true,
+    name: 'Stage',
+    variables: Object.fromEntries(
+      Object.entries({ ...VARIABLES, 最初の画面: first }).map(
+        ([name, value]) => [name, [name, value]],
+      ),
+    ),
+    lists: Object.fromEntries(LISTS.map((name) => [name, [name, []]])),
+    broadcasts: Object.fromEntries(
+      [...known.messages].map((name) => [name, name]),
+    ),
+    blocks,
+    comments: {
+      ...comments,
+      // TurboWarp reads the size and the pace of the stage from this comment.
+      config: {
+        blockId: null,
+        x: 760,
+        y: 40,
+        width: 350,
+        height: 170,
+        minimized: false,
+        text: `Configuration for https://turbowarp.org/\nYou can move, resize, and minimize this comment, but don't edit it by hand. This comment can be deleted to remove the stored settings.\n${JSON.stringify(config)} // _twconfig_`,
+      },
+    },
+    currentCostume: 0,
+    costumes: [
+      picture('白', art.blank),
+      picture('台1', art.table(1)),
+      picture('台2', art.table(2)),
+    ],
+    sounds: [
+      sound('read', [{ pitch: 659.26, seconds: 0.5 }]),
+      sound('all read', [
+        { pitch: 523.25, seconds: 1 },
+        { pitch: 659.26, seconds: 1 },
+        { pitch: 783.99, seconds: 1 },
+      ]),
+      sound('connected', [
+        { pitch: 523.25, seconds: 1.6 },
+        { pitch: 659.26, seconds: 1.6, at: 0.08 },
+        { pitch: 783.99, seconds: 1.6, at: 0.16 },
+        { pitch: 1046.5, seconds: 1.6, at: 0.24 },
+      ]),
+    ],
+    volume: 100,
+    layerOrder: 0,
+    tempo: 60,
+    videoTransparency: 50,
+    videoState: 'off',
+    textToSpeechLanguage: null,
+  };
+  const targets = [
+    stage,
+    sprite(
+      '案内',
+      guideScripts,
+      inBoth((language) => [
+        ...screens.map(
+          ([name, sign, title, you, showing]) =>
+            [
+              name,
+              art.guide(
+                language,
+                sign,
+                words[language].page[title],
+                you,
+                showing,
+              ),
+            ] as const,
+        ),
+        ['向かい合わせ', art.faceIntro(language)],
+        ['失敗', art.failed(language)],
+      ]),
+    ),
+    sprite(
+      'ようす',
+      watchScripts(),
+      inBoth((language) => {
+        const { page, faceAlign, faceTurn, faceSoon, faceReady, faceJoining } =
+          words[language];
+        const facing = (
+          sees: boolean,
+          isSeen: boolean,
+          help: readonly string[],
+          title = page.align,
+        ) => art.facing(language, sees, isSeen, help, title);
+        return [
+          ['見える0', facing(false, false, faceAlign)],
+          ['見える1', facing(true, false, faceTurn)],
+          ...Array.from(
+            { length: TOGETHER },
+            (_, index) =>
+              [
+                `あと${index + 1}`,
+                facing(true, true, faceSoon(index + 1)),
+              ] as const,
+          ),
+          ['用意', facing(true, true, faceReady)],
+          ['つなぐ', facing(true, true, faceJoining, page.faceDone)],
+        ];
+      }),
+    ),
+    sprite('番号のQRコード', statusScripts, [picture('blank', art.puck)]),
+    sprite('QRコード', codeScripts, [
+      picture('address', art.address(READER_ADDRESS)),
+    ]),
+    sprite('得点（自分）', scoreScripts('自分の点', -140, true), digits),
+    sprite('得点（相手）', scoreScripts('相手の点', 140, false), digits),
+    sprite('矢印', arrowScripts, [picture('arrow', art.arrow)]),
+    sprite('マレット', malletScripts, [
+      picture('1', art.mallet(1)),
+      picture('2', art.mallet(2)),
+    ]),
+    sprite(
+      'パック',
+      puckScripts(),
+      [picture('puck', art.puck)],
+      [
+        sound('hit', [{ pitch: 1050, seconds: 0.12 }]),
+        sound('wall', [{ pitch: 420, seconds: 0.08 }], 0.5),
+        sound('won', [
+          { pitch: 784, seconds: 0.3 },
+          { pitch: 1046.5, seconds: 0.3, at: 0.12 },
+          { pitch: 1318.5, seconds: 0.6, at: 0.24 },
+        ]),
+        sound('lost', [
+          { pitch: 523, seconds: 0.3 },
+          { pitch: 392, seconds: 0.6, at: 0.16 },
+        ]),
+      ],
+    ),
+    sprite(
+      'カウント',
+      countScripts,
+      ['3', '2', '1'].map((name) =>
+        picture(name, art.digit(name, '#fff', 160)),
+      ),
+      [
+        sound('count', [{ pitch: 523.25, seconds: 0.2 }], 0.6),
+        sound('go', [{ pitch: 1046.5, seconds: 0.5 }]),
+      ],
+    ),
+    sprite(
+      'カード',
+      cardScripts,
+      inBoth((language) => {
+        const { page, placing } = words[language];
+        return [
+          ['はじめ', art.card(page.hockey, placing)],
+          ['勝ち', art.card(page.youWin)],
+          ['負け', art.card(page.youLose)],
+          ['終わり', art.card(page.otherLeft)],
+        ];
+      }),
+    ),
+    sprite(
+      'ボタン',
+      buttonScripts,
+      inBoth((language) => {
+        const { page, first: back, start } = words[language];
+        return [
+          ['1', art.button(page.pressAtA)],
+          ['2', art.button(page.pressAtB)],
+          ['向かい合わせ', art.button(page.start)],
+          ['合わせる', art.button(page.connectNow)],
+          ['失敗', art.button(back)],
+          ['はじめ', art.button(start)],
+          ['勝ち', art.button(page.playAgain)],
+          ['負け', art.button(page.playAgain)],
+          ['終わり', art.button(back)],
+        ];
+      }),
+    ),
+    sprite('戻る', backScripts, [picture('back', art.corner('←', 44))]),
+    sprite(
+      '役割を交代',
+      swapScripts,
+      inBoth((language) => {
+        const { switchTo } = words[language];
+        return [
+          ['1', art.corner(switchTo('A'), 232)],
+          ['2', art.corner(switchTo('A'), 232)],
+          ['A', art.corner(switchTo('②'), 232)],
+        ];
+      }),
+    ),
+    sprite(
+      'カメラを切り替え',
+      cameraScripts,
+      LANGUAGES.map((language) =>
+        picture(language, art.corner(words[language].turnCamera, 144)),
+      ),
+    ),
+    sprite(
+      '無限音階',
+      toneScripts,
+      [picture('blank', art.puck)],
+      [tone('無限音階1'), tone('無限音階2')],
+    ),
+    sprite('枠', frameScripts, [picture('frame', art.frame)]),
+  ];
+  return {
+    project: {
+      targets,
+      monitors: [
+        {
+          id: '読み取り',
+          mode: 'large',
+          opcode: 'data_variable',
+          params: { VARIABLE: '読み取り' },
+          spriteName: null,
+          value: '',
+          width: 0,
+          height: 0,
+          // Counted on a stage of 480 by 360 in the middle of this one, as TurboWarp loads it.
+          x: 8 + (480 - art.STAGE.width) / 2,
+          y: 294 + (360 - art.STAGE.height) / 2,
+          visible: false,
+          sliderMin: 0,
+          sliderMax: 100,
+          isDiscrete: true,
+        },
+      ],
+      extensions: [
+        'translate',
+        TEMPORARY,
+        VIBRATION,
+        WEBRTC,
+        CAMERA,
+        ZXING,
+        DISPLAY,
+        PAIRING,
+      ],
+      meta: {
+        semver: '3.0.0',
+        vm: '11.3.0',
+        agent: 'turbowarp-webrtc-qrcode-pairing-app',
+      },
+    },
+    assets,
   };
 }

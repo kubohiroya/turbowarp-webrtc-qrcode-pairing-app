@@ -109,6 +109,9 @@
         height: 100%;
         width: 100%;
       }
+      #plus {
+        justify-self: center;
+      }
       #modes {
         display: grid;
         gap: 1rem;
@@ -128,8 +131,11 @@
           height: 8rem;
           width: 8rem;
         }
-        #modes {
+        #modes,
+        #plus {
           grid-column: 1 / -1;
+        }
+        #modes {
           grid-template-columns: 1fr 1fr;
         }
       }
@@ -186,6 +192,7 @@
           <div class="scene" id="face-scene"></div>
         </a>
       </div>
+      <a id="plus" href="./plus/" data-text="plusLink"></a>
       <figure id="share">
         <figcaption data-text="openElsewhere"></figcaption>
         <div id="share-code" role="img" data-label="pageAddressCode"></div>

@@ -40,6 +40,8 @@ export interface FaceOptions {
   acceptOffer(payload: string): Promise<string>;
   acceptAnswer(payload: string): Promise<void>;
   show(code: Shown): void;
+  /** The camera has a code in view that is not a reflection of the own one. */
+  onSight?(): void;
   onChange(): void;
   onCodes(codes: PairingCodes): void;
   onRead(received: number, required: number, whole: boolean): void;
@@ -137,9 +139,13 @@ export class FaceHandshake {
         : undefined;
     if (status) {
       // A mirror or a window may show this device its own code.
-      if (status.from !== this.id) this.hear(status);
+      if (status.from === this.id) return;
+      this.options.onSight?.();
+      this.hear(status);
       return;
     }
+    // A foreign code beside the other device says nothing about where that one is.
+    if (code.sequenceSize > 1) this.options.onSight?.();
     const { collectors } = this;
     if (!collectors || (this.phase === 'aligning' && !this.ready)) return;
     const collector = collectors.get(code.sequenceId) ?? this.newCollector();

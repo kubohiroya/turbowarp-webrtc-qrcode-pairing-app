@@ -21,6 +21,8 @@ No app and no account needed. Both devices have to be on a network that lets dev
 
 The connection lives in this page only. It cannot be handed over to another app or SB3 project.
 
+In the face-to-face mode, the edge of the screen lights up green and the device vibrates briefly every half second while it can read the other code. Meanwhile it plays a tone that seems to rise for ever (Shepard's tone). Once the code is out of sight, it vibrates twice and keeps still. Only some browsers on Android can vibrate; on an iPhone or iPad there are only the green edge and the tone.
+
 ## How it works
 
 - QR codes carry the WebRTC offer and answer. The puck and the score go straight from device to device over a data channel, without a server.
@@ -39,7 +41,7 @@ pnpm check
 pnpm dev
 ```
 
-- `index.html`, `rear/`, `face/`: the top page and the two ways to connect.
+- `index.html`, `rear/`, `face/`: the top page and the two ways to connect. `plus/`: about the TurboWarp Plus version, and the pages that open it.
 - `src/hockey.ts`: the rules and the motion. `src/hockey-view.ts`: drawing, input and sound. `src/together.ts`: the link to the connection.
 - `src/peer.ts`, `src/handshake.ts`, `src/collect.ts` and others: connecting and reading the codes.
 - `src/messages-ja.ts`, `src/messages-en.ts`: the texts. The language of the browser decides.
@@ -47,9 +49,15 @@ pnpm dev
 
 The camera needs HTTPS anywhere but on `localhost`.
 
-## SB3 version (not implemented)
+## TurboWarp Plus version
 
-There is no SB3 project that does the same yet. `config/`, `scripts/project.ts` and the generated `apps/main/source` are its scaffold: `pnpm build` makes an SB3 that only updates a state variable on the green flag. The plan is in [issue #1](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing-app/issues/1).
+The same game as SB3 projects made of Scratch blocks. [Its page](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/plus/) lets you play, see the blocks in TurboWarp Plus Editor, or download.
+
+- `air-hockey.sb3` and `air-hockey-reader.sb3` begin with the rear cameras, `air-hockey-face.sb3` with the front cameras, face to face. They differ only in the variable `最初の画面` (first screen).
+- `scripts/project.ts` is the source of the blocks. `scripts/sb3/` holds the way blocks are written, the pictures, the sounds and the texts. `pnpm build:sb3` makes the projects in `public/downloads/`; nothing generated is tracked.
+- Sizes and speeds come from `src/hockey.ts`. The motion itself is written again in blocks, so a change has to be made in both.
+- The TurboWarp Plus extensions are embedded as published. Vibration and Temporary Variables, from the official TurboWarp gallery, are loaded from `extensions.turbowarp.org` when a project opens.
+- Face to face, there is no camera picture and no setting for the size of the code, unlike on the page. A page and a project cannot connect to each other.
 
 ## Origin
 

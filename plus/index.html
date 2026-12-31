@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title data-text="plusTitle"></title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font-family: system-ui, sans-serif;
+        line-height: 1.5;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        margin: 0 auto;
+        max-width: 60rem;
+        padding: 0.5rem 1rem;
+      }
+      h1 {
+        font-size: 1.4rem;
+        line-height: 1.35;
+        margin: 0.5rem 0;
+      }
+      h2 {
+        font-size: 1.2rem;
+        margin: 0;
+        text-align: center;
+      }
+      #projects {
+        display: grid;
+        gap: 1rem;
+      }
+      @media (min-width: 44rem) {
+        #projects {
+          grid-template-columns: 1fr 1fr;
+        }
+      }
+      section {
+        border: 2px solid light-dark(#cbd5e1, #475569);
+        border-radius: 0.75rem;
+        padding: 0.75rem 1rem;
+      }
+      .scene svg {
+        display: block;
+        margin: 0.5rem auto 0;
+        max-height: 8.5rem;
+        max-width: 100%;
+      }
+      .links {
+        align-items: center;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem 1.25rem;
+        margin-bottom: 0;
+      }
+      .main {
+        background: #1d4ed8;
+        border-radius: 0.5rem;
+        color: #fff;
+        font-weight: 700;
+        padding: 0.5rem 1.5rem;
+        text-decoration: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <a href="../" data-text="plusBack"></a>
+      <h1 data-text="plusTitle"></h1>
+      <p data-text="plusIntro"></p>
+      <div id="projects">
+        <section aria-labelledby="rear">
+          <h2 id="rear" data-text="rearMode"></h2>
+          <div class="scene" id="rear-scene"></div>
+          <p data-text="rearPlusStart"></p>
+          <p class="links">
+            <a
+              class="main"
+              data-project="air-hockey"
+              data-link="play"
+              data-text="plusPlay"
+            ></a>
+            <a
+              data-project="air-hockey"
+              data-link="edit"
+              data-text="plusEdit"
+            ></a>
+            <a
+              data-project="air-hockey"
+              data-link="download"
+              data-text="plusDownload"
+              download
+            ></a>
+          </p>
+        </section>
+        <section aria-labelledby="face">
+          <h2 id="face" data-text="faceMode"></h2>
+          <div class="scene" id="face-scene"></div>
+          <p data-text="facePlusStart"></p>
+          <p class="links">
+            <a
+              class="main"
+              data-project="air-hockey-face"
+              data-link="play"
+              data-text="plusPlay"
+            ></a>
+            <a
+              data-project="air-hockey-face"
+              data-link="edit"
+              data-text="plusEdit"
+            ></a>
+            <a
+              data-project="air-hockey-face"
+              data-link="download"
+              data-text="plusDownload"
+              download
+            ></a>
+          </p>
+        </section>
+      </div>
+      <p data-text="plusNote"></p>
+    </main>
+    <script type="module" src="../src/plus.ts"></script>
+  </body>
+</html>

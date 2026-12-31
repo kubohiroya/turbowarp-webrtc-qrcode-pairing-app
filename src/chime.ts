@@ -1,4 +1,5 @@
 import type { Role } from './record.js';
+import { RATE, shepardTone } from './shepard.js';
 
 /** Do, mi, so, do, and on upwards for longer messages. High enough for a phone's speaker. */
 const STEPS = [523.25, 659.26, 783.99, 1046.5, 1318.51, 1567.98, 2093] as const;
@@ -45,6 +46,9 @@ const PARTIALS = [
   [3, 0.02],
 ] as const;
 
+/** Soft enough for the notes to be heard over it. */
+const HUM = 0.12;
+
 export type ChimeResult = 'rung' | 'silenced' | 'unsupported';
 
 /** Draws the notes into the context, starting at the given time of its clock. */
@@ -85,6 +89,8 @@ export class Chime {
   /** The sound before, which gives way to the next so that two chords do not add up to a crackle. */
   private last: GainNode | undefined;
 
+  private humming: GainNode | undefined;
+
   public get ready(): boolean {
     return this.context?.state === 'running';
   }
@@ -116,5 +122,29 @@ export class Chime {
     this.last.connect(context.destination);
     ring(context, this.last, notes, start);
     return 'rung';
+  }
+
+  /** A tone that rises for ever, for as long as it is wanted. */
+  public hum(wanted: boolean): void {
+    const { context } = this;
+    if (!context) return;
+    if (!this.humming) {
+      if (!wanted) return;
+      const wave = shepardTone();
+      const buffer = context.createBuffer(1, wave.length, RATE);
+      buffer.getChannelData(0).set(wave);
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      this.humming = context.createGain();
+      this.humming.gain.value = 0;
+      source.connect(this.humming).connect(context.destination);
+      source.start();
+    }
+    this.humming.gain.setTargetAtTime(
+      wanted ? HUM : 0,
+      context.currentTime,
+      0.06,
+    );
   }
 }
