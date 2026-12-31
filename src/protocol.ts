@@ -28,6 +28,13 @@ export const GAME = 'hockey';
 export const CHIME = 'chime';
 
 /** Each of the codes of a connection stays this long. */
-export const TURN_MS = 700;
-/** Without a readable code for this long, connecting is given up, and both look for each other again. */
+export const TURN_MS = 350;
+/**
+ * Without a readable code for this long, connecting is given up, and both look for each other again.
+ * Until then nothing that was read is dropped. A device that has read everything does not give up
+ * for this reason at all: the connection needs no more codes. The other one cannot know that, so
+ * this is no shorter than a connection may take.
+ */
+export const GIVE_UP_MS = 30_000;
+/** A device out of sight for this long may have begun anew, under another number. */
 export const LOST_MS = 6000;

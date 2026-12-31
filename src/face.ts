@@ -395,8 +395,13 @@ async function start(): Promise<void> {
       flash(element('flash'), false);
       vibrateSight(true);
     },
-    found: () => chime.hum(true),
+    found: () => {
+      chime.hum(true);
+      if (handshake?.phase === 'exchanging') update();
+    },
     gone: () => {
+      if (handshake?.phase === 'exchanging')
+        setStep('exchanging', messages.exchanging, messages.lostHelp);
       chime.hum(false);
       vibrateSight(false);
     },

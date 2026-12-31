@@ -12,7 +12,7 @@ import {
   type FaceStatus,
 } from './face-status.js';
 import type { Role } from './record.js';
-import { LOST_MS, PEERS, TURN_MS } from './protocol.js';
+import { GIVE_UP_MS, LOST_MS, PEERS, TURN_MS } from './protocol.js';
 import { START_MS } from './sight.js';
 
 /** The same while the user is still placing the devices, where the screen has to tell what is true now. */
@@ -115,7 +115,7 @@ export class FaceHandshake {
       if (this.sees && this.now() - this.seenAt > BLINK_MS) this.forget();
       return;
     }
-    if (this.phase === 'exchanging' && this.now() - this.seenAt > LOST_MS)
+    if (this.phase === 'exchanging' && this.now() - this.seenAt > GIVE_UP_MS)
       this.lose();
     else if (this.now() - this.turnedAt >= TURN_MS) this.turn();
   }
@@ -180,6 +180,12 @@ export class FaceHandshake {
       }
     }
     if (status.from === this.peer) this.look(mine ? status.sight : SIGHT.none);
+    else if (
+      this.phase === 'exchanging' &&
+      !status.to &&
+      this.now() - this.seenAt > LOST_MS
+    )
+      this.lose();
   }
 
   /** The other device is in sight, and tells how well it sees this one. */

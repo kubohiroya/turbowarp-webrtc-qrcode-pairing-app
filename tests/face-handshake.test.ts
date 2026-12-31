@@ -204,7 +204,10 @@ describe('two devices facing each other', () => {
     for (let step = 0; step < 160; step += 1) {
       // B sees A only now and then until step 80.
       await run(a, b, time, 100, () => [true, step >= 80 || step % 20 < 3]);
-      if (a.handshake.phase !== b.handshake.phase) apart += 1;
+      const waiting = [a, b].filter(
+        ({ handshake }) => handshake.phase === 'aligning',
+      );
+      if (waiting.length === 1) apart += 1;
       if (step < 80)
         expect([a.handshake.phase, b.handshake.phase]).toEqual([
           'aligning',
@@ -219,7 +222,7 @@ describe('two devices facing each other', () => {
     const { time, a, b } = pair();
     while (a.handshake.phase === 'aligning' || b.handshake.phase === 'aligning')
       await run(a, b, time, 100);
-    await run(a, b, time, 7000, () => [false, true]);
+    await run(a, b, time, 31_000, () => [false, true]);
     expect([a.handshake.lost, b.handshake.lost]).toEqual([true, true]);
     // One look is not enough to go on.
     await run(a, b, time, 100);
@@ -234,12 +237,30 @@ describe('two devices facing each other', () => {
     expect(b.handshake.phase).toBe('connecting');
   });
 
+  it('go on with what was read after being out of sight for a while', async () => {
+    const { time, a, b } = pair();
+    while (!a.events.some((event) => event.startsWith('took')))
+      await run(a, b, time, 100);
+    await run(a, b, time, 20_000, () => [false, false]);
+    expect([a.handshake.lost, b.handshake.lost]).toEqual([false, false]);
+    await run(a, b, time, 5000);
+    expect(b.handshake.phase).toBe('connecting');
+    expect(b.offers).toBe(1);
+  });
+
+  it('wait for the connection, out of sight, once everything was read', async () => {
+    const { time, a, b } = pair();
+    while (b.handshake.phase !== 'connecting') await run(a, b, time, 100);
+    await run(a, b, time, 29_000, () => [false, false]);
+    expect([a.handshake.lost, b.handshake.lost]).toEqual([false, false]);
+  });
+
   it('prepare a new connection after losing sight of each other', async () => {
     const { time, a, b } = pair();
     for (let turn = 0; turn < 120 && a.events.length < 2; turn += 1)
       await run(a, b, time, 100);
     expect(a.events).toHaveLength(2);
-    await run(a, b, time, 7000, () => [false, false]);
+    await run(a, b, time, 31_000, () => [false, false]);
     expect([a.handshake.lost, b.handshake.lost]).toEqual([true, true]);
     await run(a, b, time, 15_000);
     expect([a.handshake.lost, b.handshake.lost]).toEqual([false, false]);

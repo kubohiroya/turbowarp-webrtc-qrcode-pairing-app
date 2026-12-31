@@ -60,6 +60,7 @@ import {
   FACE_ADDRESS,
   FACING,
   GAME,
+  GIVE_UP_MS,
   LOST_MS,
   PAGE_FACE_ADDRESS,
   PEERS,
@@ -79,6 +80,7 @@ export const READER_ADDRESS =
 /** Seconds without the other code after which it is out of sight, and after which connecting is given up. */
 const GONE = GONE_MS / 1000;
 const LOST = LOST_MS / 1000;
+const GIVE_UP = GIVE_UP_MS / 1000;
 
 const PAIRING = 'kubohiroyawebrtcqrcodepairing';
 const WEBRTC = 'kubohiroyawebrtc';
@@ -530,7 +532,7 @@ const codeScripts: Script[] = [
     ],
   },
   {
-    note: '接続に使うQRコードは何枚かに分かれています。0.7秒ごとに次の1枚に替えます。',
+    note: '接続に使うQRコードは何枚かに分かれています。0.35秒ごとに次の1枚に替えます。',
     blocks: [
       when('QRを見せる'),
       until(
@@ -700,6 +702,8 @@ const cameraScripts: Script[] = [
  * 1 sees the other, 2 wants to start, 3 has started. Without anyone in sight it is the address.
  */
 const isPaired = condition(`${PAIRING}_isPairingConnected`, session);
+/** Everything was read. The connection needs no more codes, so losing sight of the other device does not matter. */
+const isWhole = x`${isPaired} or ${pairing('pairingPhase')} = 'answer-received' or ${pairing('pairingPhase')} = 'connecting'`;
 const facingScreens = isScreen('合わせる', 'つなぐ');
 
 const statusScripts: Script[] = [
@@ -869,11 +873,23 @@ function watchScripts(): Script[] {
           ),
         ],
         [
-          seen.call(),
-          given(
-            // The other device has gone back to looking for this one.
-            x`読めた番号 = 相手の番号 and 読めた状態 < 2`,
-            ...openScreen('合わせる'),
+          either(
+            x`読めた状態 = 4 or 読めた番号 = 相手の番号`,
+            [
+              seen.call(),
+              given(
+                // The other device has gone back to looking for this one.
+                x`読めた状態 < 2`,
+                ...openScreen('合わせる'),
+              ),
+            ],
+            [
+              given(
+                // It may have begun anew, under another number.
+                x`読めた状態 = 0 and ${timer} - 見えた時刻 > ${LOST} and not ${isWhole}`,
+                ...openScreen('合わせる'),
+              ),
+            ],
           ),
         ],
       ),
@@ -926,12 +942,18 @@ function watchScripts(): Script[] {
             buzz('0.07, 0.11, 0.07'),
           ),
           given(
-            x`${isScreen('つなぐ')} and 見える = 0 and ${timer} - 見えた時刻 > ${LOST} and not ${isPaired}`,
+            x`${isScreen('つなぐ')} and 見える = 0 and ${timer} - 見えた時刻 > ${GIVE_UP} and not ${isWhole}`,
             ...openScreen('合わせる'),
           ),
           either(
             isScreen('つなぐ'),
-            [costume(x`言語 & '-つなぐ'`)],
+            [
+              either(
+                x`見える = 1 or ${isWhole}`,
+                [costume(x`言語 & '-つなぐ'`)],
+                [costume(x`言語 & '-見える0'`)],
+              ),
+            ],
             [
               either(
                 x`見られている = 0`,
