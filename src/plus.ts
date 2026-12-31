@@ -1,8 +1,10 @@
 import { translatePage } from './i18n.js';
 import { projectLinks, type Project } from './plus-links.js';
 import { faceScene, scene } from './scene.js';
+import { drawShareCode } from './share-code.js';
 
 translatePage();
+drawShareCode();
 
 const root = new URL('..', location.href).href;
 for (const link of document.querySelectorAll<HTMLAnchorElement>(
