@@ -442,12 +442,10 @@ function stageScripts(): Script[] {
           camera('hideCameraPreview'),
           camera('stopSharedCamera'),
           set('相手', pairing('pairingRemotePeer')),
-          rtc('syncClock', { PEER: x`相手` }),
-          set('遅れ', x`${rtc('clockRoundTrip', { PEER: x`相手` })} / 2000000`),
           // The two play one chord together. The one that showed its codes first gives the word.
           either(
             x`役 = 1`,
-            [say(`|${CHIME}|`), wait(x`遅れ`)],
+            [say(`|${CHIME}|`)],
             [
               set('期限', x`${timer} + 3`),
               waitUntil(
@@ -459,6 +457,9 @@ function stageScripts(): Script[] {
           buzz('0.12, 0.06, 0.12, 0.06, 0.12, 0.06, 0.24'),
           ...openScreen('台'),
           ...showCard('はじめ'),
+          // This takes about two seconds, in which the table is there already.
+          rtc('syncClock', { PEER: x`相手` }),
+          set('遅れ', x`${rtc('clockRoundTrip', { PEER: x`相手` })} / 2000000`),
         ],
         openScreen('失敗'),
       ),
@@ -632,7 +633,7 @@ function stageScripts(): Script[] {
     },
     {
       blocks: waitForOther.script,
-      note: 'つながったら、メッセージが届くまでの時間（遅れ）を測ってから台を出します。',
+      note: 'つながったら台を出し、そのあとでメッセージが届くまでの時間（遅れ）を測ります。',
     },
   ];
 }
