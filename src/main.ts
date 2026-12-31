@@ -27,18 +27,18 @@ import { messages, translatePage } from './i18n.js';
 translatePage();
 
 /**
- * Device 1 goes through screens 1, 3, 4 and 6, and device 2 through 2, 5 and 7.
- * Each screen asks for one thing, and its number lets the two users tell each other where they are.
+ * Device 1, which shows its code first, goes through screens 1 to 4, and device 2 through A to C.
+ * Each screen asks for one thing, and its name lets the two users tell each other where they are.
  */
-type Screen = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+type Screen = '1' | '2' | '3' | '4' | 'A' | 'B' | 'C';
 const TITLES: Readonly<Record<Screen, string>> = {
   1: messages.title1,
   2: messages.title2,
   3: messages.title3,
   4: messages.title4,
-  5: messages.title5,
-  6: messages.title6,
-  7: messages.title7,
+  A: messages.titleA,
+  B: messages.titleB,
+  C: messages.titleC,
 };
 const CODE_INTERVAL_MS = 700;
 /** How long the word that all is read stays before the next screen. */
@@ -77,9 +77,9 @@ let startedAt = 0;
 /** Changes when an attempt starts or ends, so that late callbacks of an old one do nothing. */
 let attempt = 0;
 let attemptsMade = 0;
-/** The message ID of the code on screen 3, which the answer has to name. */
+/** The message ID of the code on screen 2, which the answer has to name. */
 let offerId = '';
-/** This device was to read first and shows its code first instead, so the other one has to change to screen 2. */
+/** This device was to read first and shows its code first instead, so the other one has to change to screen A. */
 let swapped = false;
 let link = parseReaderLink(location.href);
 /** The camera in use, and the one the user picked, which every later screen keeps. */
@@ -103,24 +103,24 @@ const say = (text: string | readonly string[]): void => {
   status.replaceChildren(list);
 };
 
-/** Where the way back leads. A device that changed its role on screen 2 came to screen 3 from there. */
-const previous = (screen: Screen): Screen | undefined =>
-  screen === 1
+/** Where the way back leads. A device that changed its role on screen A came to screen 2 from there. */
+const previous = (screen: Screen): '1' | '2' | 'A' | undefined =>
+  screen === '1'
     ? undefined
-    : screen === 4
-      ? 3
-      : screen === 5 || (screen === 3 && swapped)
-        ? 2
-        : 1;
+    : screen === '3'
+      ? '2'
+      : screen === 'B' || (screen === '2' && swapped)
+        ? 'A'
+        : '1';
 
 function setScreen(screen: Screen): void {
-  document.body.dataset['screen'] = String(screen);
+  document.body.dataset['screen'] = screen;
   element('title').textContent = TITLES[screen];
-  if (screen === 1 || screen === 4)
-    element('scene').innerHTML = scene(screen === 1 ? 'you' : 'they');
+  if (screen === '1' || screen === '3')
+    element('scene').innerHTML = scene(screen === '1' ? 'you' : 'they');
   const to = previous(screen);
   const label = to
-    ? messages.backToScreen('①②③④⑤⑥⑦'[to - 1] ?? '')
+    ? messages.backToScreen({ 1: '①', 2: '②', A: 'A' }[to])
     : messages.backToModes;
   back.title = label;
   back.setAttribute('aria-label', label);
@@ -167,7 +167,7 @@ function finish(
   if (error) record.error = error;
   stop();
   const connected = result === 'connected';
-  setScreen(record.role === 'show' ? 6 : 7);
+  setScreen(record.role === 'show' ? '4' : 'C');
   showBanner(
     connected ? messages.connectedBanner : messages.failedBanner,
     !connected,
@@ -348,7 +348,7 @@ async function readMessage(
     if (message) {
       drawProgress(progress, required, []);
       showBanner(messages.allRead);
-      say(kind === 'offer' ? messages.goingTo5 : messages.goingTo6);
+      say(kind === 'offer' ? messages.goingToB : messages.goingTo4);
       signal(true);
       void chime.play(readingNotes(required, true));
       if (record) {
@@ -370,7 +370,7 @@ async function readMessage(
   return message;
 }
 
-function showConnected(screen: 6 | 7): void {
+function showConnected(screen: '4' | 'C'): void {
   setScreen(screen);
   showBanner(messages.connectedBanner);
   say(messages.checking);
@@ -398,8 +398,8 @@ function createPeer(role: Role, current: number): CheckPeer {
         // The first sign on this side that its own codes were read.
         clearCodes();
         signal(true);
-        showConnected(7);
-      } else if (document.body.dataset['screen'] === '6') showConnected(6);
+        showConnected('C');
+      } else if (document.body.dataset['screen'] === '4') showConnected('4');
     },
     onMeasured: () => {
       say(messages.checkedBothWays);
@@ -460,26 +460,26 @@ function readSettings(): void {
 
 function screen1(): void {
   begin('show');
-  setScreen(1);
+  setScreen('1');
   say([messages.step1Scan, messages.step1Next]);
   showPageLink();
 }
 
 function restart(): void {
-  // Otherwise a reload would open screen 2 again.
+  // Otherwise a reload would open screen A again.
   history.replaceState(null, '', location.pathname + location.search);
   link = undefined;
   screen1();
 }
 
-async function screen2(): Promise<void> {
+async function screenA(): Promise<void> {
   const current = begin('read');
-  setScreen(2);
+  setScreen('A');
   say(messages.allowCamera);
   try {
     await openCamera();
     if (current !== attempt) return;
-    say(messages.scan3);
+    say(messages.scan2);
     const offer = await readMessage('offer');
     if (current !== attempt || !offer) return;
     peer = createPeer('read', current);
@@ -489,7 +489,7 @@ async function screen2(): Promise<void> {
     ]);
     if (current !== attempt) return;
     scanner.close();
-    setScreen(5);
+    setScreen('B');
     say([messages.askToStartCamera, messages.showCode]);
     await makeCodes(answer, 'answer', offer);
   } catch (error) {
@@ -497,18 +497,18 @@ async function screen2(): Promise<void> {
   }
 }
 
-async function screen3(): Promise<void> {
+async function screen2(): Promise<void> {
   const current = attempt;
   if (!record) return;
   readSettings();
   if (!swapped) record.times.pageLinkDone = elapsed();
   clearCodes();
-  setScreen(3);
+  setScreen('2');
   toCamera.disabled = true;
   try {
     if (record.cameraBeforeCode) {
       // Without this, browsers hide this device's address, and some networks then cannot connect.
-      say(messages.allowCameraFor4);
+      say(messages.allowCameraFor3);
       await openCamera();
       if (current !== attempt) return;
     }
@@ -527,7 +527,7 @@ async function screen3(): Promise<void> {
 
 function showCodesAgain(): void {
   scanner.close();
-  setScreen(3);
+  setScreen('2');
   toCamera.disabled = false;
   say([
     ...(swapped ? [messages.askToSwitch] : []),
@@ -536,16 +536,16 @@ function showCodesAgain(): void {
   ]);
 }
 
-async function screen4(): Promise<void> {
+async function screen3(): Promise<void> {
   const current = attempt;
   if (!record) return;
   record.times.codeHidden = elapsed();
-  setScreen(4);
+  setScreen('3');
   say(messages.startingCamera);
   try {
     await openCamera();
-    if (current !== attempt || document.body.dataset['screen'] !== '4') return;
-    say(messages.scan5);
+    if (current !== attempt || document.body.dataset['screen'] !== '3') return;
+    say(messages.scanB);
     const answer = await readMessage('answer', offerId);
     if (current !== attempt || !answer) return;
     scanner.close();
@@ -556,40 +556,43 @@ async function screen4(): Promise<void> {
     await Promise.all([peer?.acceptAnswer(answer.payload), wait(DONE_MS)]);
     if (current !== attempt) return;
     clearCodes();
-    if (record.times.connected !== undefined) showConnected(6);
+    if (record.times.connected !== undefined) showConnected('4');
     else {
-      setScreen(6);
+      setScreen('4');
       say(messages.connecting);
     }
   } catch (error) {
-    // Going back to screen 3 closes the camera, which ends a request for it.
-    if (current === attempt && document.body.dataset['screen'] === '4')
+    // Going back to screen 2 closes the camera, which ends a request for it.
+    if (current === attempt && document.body.dataset['screen'] === '3')
       fail(error);
   }
 }
 
 for (const touch of ['pointerup', 'keydown'])
   addEventListener(touch, () => chime.unlock(), { capture: true });
-element('next').addEventListener('click', () => void screen3());
-element('read').addEventListener('click', () => void screen2());
-toCamera.addEventListener('click', () => void screen4());
+element('next').addEventListener('click', () => void screen2());
+element('read').addEventListener('click', () => void screenA());
+toCamera.addEventListener('click', () => void screen3());
 back.addEventListener('click', () => {
-  const screen = Number(document.body.dataset['screen']) as Screen;
+  const screen = document.body.dataset['screen'] as Screen;
   // Once everything is read, the next screen is about to come.
-  if ((screen === 2 || screen === 4) && record?.times.codeRead !== undefined)
+  if (
+    (screen === 'A' || screen === '3') &&
+    record?.times.codeRead !== undefined
+  )
     return;
   const to = previous(screen);
   if (!to) location.href = '../';
-  else if (to === 3) showCodesAgain();
-  else if (to === 2) void screen2();
+  else if (to === '2') showCodesAgain();
+  else if (to === 'A') void screenA();
   else restart();
 });
 element('swap').addEventListener('click', () => {
-  // Once everything is read, screen 5 is about to come.
+  // Once everything is read, screen B is about to come.
   if (record?.times.codeRead !== undefined) return;
   begin('show');
   swapped = true;
-  void screen3();
+  void screen2();
 });
 turn.addEventListener('click', () => void turnCamera());
 ice.addEventListener('change', showPageLink);
@@ -620,7 +623,7 @@ element('copy').addEventListener('click', async () => {
 
 if (link) {
   ice.value = link.ice;
-  void screen2();
+  void screenA();
 } else {
   screen1();
 }
