@@ -3,8 +3,8 @@
  * Air hockey on two devices, made of Scratch blocks. It is the same game as on the page (src/), with
  * the same screens on the way to it. The QR codes and the connection are the work of the extensions.
  */
-import { PHONE_BELOW, PHONE_WIDTH } from '../src/code-place.js';
 import { createHash } from 'node:crypto';
+import { PHONE_BELOW, PHONE_WIDTH } from '../src/code-place.ts';
 import {
   BOUNCE,
   GLIDE,
