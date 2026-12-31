@@ -5,7 +5,7 @@ import { faceScene, scene, tableScene } from './scene.js';
 translatePage();
 
 for (const [id, picture] of [
-  ['rear-scene', scene('you')],
+  ['rear-scene', scene(1, 1)],
   ['face-scene', faceScene()],
   ['table', tableScene()],
 ] as const) {

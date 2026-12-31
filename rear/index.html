@@ -32,6 +32,45 @@
         font-size: 1.25rem;
         line-height: 1.35;
       }
+      /* Side by side where there is width for it, which leaves the height to the code. */
+      #head {
+        display: grid;
+        gap: 0.5rem;
+      }
+      #head h1 {
+        margin: 0;
+      }
+      @media (min-width: 44rem) {
+        #head {
+          align-items: center;
+          grid-template-columns: 1fr auto;
+        }
+        #scene svg {
+          height: min(8.75rem, 19svh);
+        }
+      }
+      /* The name of the screen can be read out to the other user at a glance. */
+      h1 {
+        align-items: center;
+        display: flex;
+        gap: 0.25rem 0.75rem;
+      }
+      #screen-name {
+        flex: none;
+        font-size: 2.5rem;
+        line-height: 1.1;
+      }
+      button.main:disabled {
+        opacity: 0.45;
+      }
+      /* For those who cannot see the boxes that say the same. */
+      #status.spoken {
+        clip-path: inset(50%);
+        height: 1px;
+        overflow: hidden;
+        position: absolute;
+        width: 1px;
+      }
       button,
       select,
       input,
@@ -47,6 +86,7 @@
         border: 0;
         border-radius: 0.5rem;
         color: #fff;
+        font-size: 1.15rem;
         font-weight: 700;
       }
       .to {
@@ -73,7 +113,8 @@
       #scene svg {
         display: block;
         margin: 0 auto;
-        max-height: 8.5rem;
+        /* On a low screen the code needs the room more. */
+        max-height: min(8.75rem, 19svh);
         max-width: 100%;
       }
       #status {
@@ -99,6 +140,9 @@
         object-fit: contain;
         position: absolute;
         width: 100%;
+      }
+      #code > * {
+        object-position: top;
       }
       #view {
         background: #000;
@@ -227,16 +271,16 @@
         display: none;
       }
       [data-screen='1'] [data-on~='1'],
+      [data-screen='A'] [data-on~='A'],
       [data-screen='2'] [data-on~='2'],
       [data-screen='3'] [data-on~='3'],
+      [data-screen='B'] [data-on~='B'],
       [data-screen='4'] [data-on~='4'],
-      [data-screen='5'] [data-on~='5'],
-      [data-screen='6'] [data-on~='6'],
-      [data-screen='7'] [data-on~='7'] {
+      [data-screen='C'] [data-on~='C'] {
         display: revert;
       }
-      [data-screen='2'] #progress,
-      [data-screen='4'] #progress {
+      [data-screen='A'] #progress,
+      [data-screen='3'] #progress {
         display: flex;
       }
       #about dl {
@@ -258,22 +302,18 @@
   <body data-screen="1">
     <main>
       <button type="button" class="corner" id="back">←</button>
-      <button type="button" class="corner" id="read" data-on="1 3">
+      <button type="button" class="corner" id="read" data-on="1 2">
+        <span data-text="switchRoles"></span
+        ><span class="to" data-text="opensA"></span>
+      </button>
+      <button type="button" class="corner" id="swap" data-on="A">
         <span data-text="switchRoles"></span
         ><span class="to" data-text="opens2"></span>
       </button>
-      <button type="button" class="corner" id="swap" data-on="2">
-        <span data-text="switchRoles"></span
-        ><span class="to" data-text="opens3"></span>
-      </button>
-      <h1 id="title"></h1>
-      <div id="scene" data-on="1 4"></div>
-      <p id="banner" role="status" aria-live="assertive" hidden></p>
-      <div id="status" role="status" aria-live="polite"></div>
-      <div id="progress" data-on="2 4" aria-hidden="true"></div>
-      <div id="code" data-on="1 3 5"></div>
-      <p id="code-count" data-on="3 5"></p>
-      <div id="view" data-on="2 4">
+      <!-- Next to the camera, which on most devices is at the upper edge. -->
+      <div id="code" data-on="1 2 B"></div>
+      <p id="code-count" data-on="2 B"></p>
+      <div id="view" data-on="A 3">
         <video id="camera" playsinline muted></video>
         <button type="button" id="turn" hidden>
           <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -287,14 +327,19 @@
           </svg>
         </button>
       </div>
+      <div id="progress" data-on="A 3" aria-hidden="true"></div>
+      <div id="head">
+        <h1><span id="screen-name"></span> <span id="title"></span></h1>
+        <div id="scene" data-on="1 2 3 A B"></div>
+      </div>
+      <p id="banner" role="status" aria-live="assertive" hidden></p>
+      <div id="status" role="status" aria-live="polite"></div>
       <div id="buttons">
         <button type="button" class="main" id="next" data-on="1">
-          <span data-text="next"></span
-          ><span class="to" data-text="opens3"></span>
+          <span data-text="pressAtA"></span>
         </button>
-        <button type="button" class="main" id="to-camera" data-on="3" disabled>
-          <span data-text="startCamera"></span
-          ><span class="to" data-text="opens4"></span>
+        <button type="button" class="main" id="to-camera" data-on="2" disabled>
+          <span data-text="pressAtB"></span>
         </button>
       </div>
 
@@ -349,7 +394,7 @@
           </div>
         </dl>
       </details>
-      <details id="share" data-on="3">
+      <details id="share" data-on="2">
         <summary data-text="handOver"></summary>
         <p data-text="handOverHelp"></p>
         <label id="sheet-option"
@@ -364,7 +409,7 @@
         <p data-text="codesArePrivate"></p>
       </details>
 
-      <section id="result" data-on="6 7" hidden>
+      <section id="result" data-on="4 C" hidden>
         <h2 data-text="recordTitle"></h2>
         <label
           ><span data-text="networkField"></span>

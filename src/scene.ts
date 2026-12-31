@@ -1,12 +1,16 @@
 import { messages } from './i18n.js';
 
+/** Device 1 is the one that shows its code first. */
+export type Device = 1 | 2;
+
 /**
  * A picture of one device showing its code to the camera of the other.
- * You are always on the left, so that only what each side does changes.
+ * The user of device 1 is always the blue one on the left, and that of device 2 the orange one on the
+ * right. The one who is looking at the picture is drawn larger.
  */
-export function scene(showing: 'you' | 'they'): string {
-  const person = (x: number, color: string): string =>
-    `<g fill="${color}"><circle cx="${x}" cy="42" r="14"/><path d="M${x - 24} 104v-22a24 24 0 0 1 48 0v22z"/></g>`;
+export function scene(you: Device, showing: Device): string {
+  const person = (device: Device, x: number, color: string): string =>
+    `<g fill="${color}" transform="translate(${x} 104) scale(${device === you ? 1.45 : 0.8})"><circle cy="-62" r="14"/><path d="M-24 0v-22a24 24 0 0 1 48 0v22z"/></g>`;
   const code = (x: number, y: number, unit: number): string =>
     [
       [0, 0],
@@ -46,16 +50,18 @@ export function scene(showing: 'you' | 'they'): string {
     <path d="M235 62h-5v-3h-9v26h9v-3h5z" fill="#1e293b" stroke="#64748b" stroke-width="2" stroke-linejoin="round"/>
     <ellipse cx="221" cy="72" rx="5" ry="12" fill="#38bdf8" stroke="#0f172a" stroke-width="2"/>
     <ellipse cx="219.5" cy="67" rx="1.3" ry="3.5" fill="#fff"/>`;
-  const label = (x: number, name: string, action: string): string =>
-    `<text x="${x}" y="122" text-anchor="middle" font-size="13" font-weight="700" fill="currentColor">${messages.sceneCaption(name, action)}</text>`;
-  const [you, they] =
-    showing === 'you'
-      ? [messages.sceneShow, messages.sceneScan]
-      : [messages.sceneScan, messages.sceneShow];
-  return `<svg viewBox="0 22 364 106" role="img" aria-label="${messages.sceneLabel(you, they)}">
-    ${person(40, '#2563eb')}${person(324, '#ea580c')}
-    <g${showing === 'you' ? '' : ' transform="matrix(-1 0 0 1 364 0)"'}>${devices}</g>
-    ${label(90, messages.sceneYou, you)}${label(272, messages.sceneOther, they)}</svg>`;
+  const does = (device: Device): string =>
+    device === showing ? messages.sceneShow : messages.sceneScan;
+  const label = (device: Device): string => {
+    const [name, size] =
+      device === you ? [messages.sceneYou, 23] : [messages.sceneOther, 13];
+    const place = device === 1 ? 'x="4"' : 'x="360" text-anchor="end"';
+    return `<text ${place} y="132" font-size="13" font-weight="700" fill="currentColor"><tspan font-size="${size}">${name}</tspan><tspan dx="5">${does(device)}</tspan></text>`;
+  };
+  return `<svg viewBox="0 -8 364 147" role="img" aria-label="${messages.sceneLabel(does(you), does(you === 1 ? 2 : 1))}">
+    ${person(1, 39, '#2563eb')}${person(2, 325, '#ea580c')}
+    <g${showing === 1 ? '' : ' transform="matrix(-1 0 0 1 364 0)"'}>${devices}</g>
+    ${label(1)}${label(2)}</svg>`;
 }
 
 /** Two laptops seen from the side, face to face, so that both keyboards lie between the screens. */
