@@ -21,6 +21,8 @@ No app and no account needed. Both devices have to be on a network that lets dev
 
 The connection lives in this page only. It cannot be handed over to another app or SB3 project.
 
+In the face-to-face mode, the code on a screen larger than a phone begins about as wide as a phone (an estimate of 65 mm), so that the two can stay close enough to read each other. Its size and place can be changed.
+
 In the face-to-face mode, the edge of the screen lights up green and the device vibrates briefly every half second while it can read the other code. Meanwhile it plays a tone that seems to rise for ever (Shepard's tone). Once the code is out of sight, it vibrates twice and keeps still. Only some browsers on Android can vibrate; on an iPhone or iPad there are only the green edge and the tone.
 
 ## How it works
