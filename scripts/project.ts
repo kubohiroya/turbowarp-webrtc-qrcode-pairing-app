@@ -1593,7 +1593,8 @@ export function createProject({ first }: Variant): Built {
   );
   const { blocks, comments } = compile(stageScripts(), known);
   const config = {
-    framerate: 60,
+    // In step with the display. A pace of its own drifts against it, and some devices slow such a timer down.
+    framerate: 0,
     width: art.STAGE.width,
     height: art.STAGE.height,
   };

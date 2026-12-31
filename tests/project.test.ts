@@ -87,6 +87,25 @@ describe('air hockey made of blocks', () => {
     }
   });
 
+  it('moves in step with the display', () => {
+    const { targets } = createProject({ first: '1' }).project as {
+      targets: { comments: Record<string, { text: string }> }[];
+    };
+    expect(targets[0]?.comments['config']?.text).toContain('"framerate":0');
+  });
+
+  it('shows its codes no finer than the page does', () => {
+    for (const page of ['face', 'rear'])
+      expect(read(`${page}/index.html`)).toContain(
+        '<option value="10" selected',
+      );
+    expect(
+      read(
+        'node_modules/@kubohiroya/turbowarp-webrtc-qrcode-pairing/README.md',
+      ),
+    ).toContain('offerMaxVersion: 10, answerMaxVersion: 10');
+  });
+
   it('uses a block of every extension, as others are not loaded', () => {
     const used = targetsOf('1').flatMap(({ blocks }) =>
       Object.values(blocks).map(({ opcode }) => opcode.split('_')[0]),
