@@ -239,6 +239,20 @@
       [data-screen='4'] #progress {
         display: flex;
       }
+      #about dl {
+        margin: 0.25rem 0 0;
+      }
+      #about dl > div {
+        border-top: 1px solid #94a3b8;
+        padding: 0.375rem 0;
+      }
+      #about dt {
+        font-size: 0.85rem;
+        opacity: 0.75;
+      }
+      #about dd {
+        margin: 0;
+      }
     </style>
   </head>
   <body data-screen="1">
@@ -314,6 +328,27 @@
         ></label>
       </details>
 
+      <details id="about" data-on="1">
+        <summary data-text="aboutMode"></summary>
+        <dl>
+          <div>
+            <dt data-text="suitedTo"></dt>
+            <dd data-text="rearSuitedTo"></dd>
+          </div>
+          <div>
+            <dt data-text="howItConnects"></dt>
+            <dd data-text="rearHow"></dd>
+          </div>
+          <div>
+            <dt data-text="whatYouDo"></dt>
+            <dd data-text="rearDo"></dd>
+          </div>
+          <div>
+            <dt data-text="howToStart"></dt>
+            <dd data-text="rearStart"></dd>
+          </div>
+        </dl>
+      </details>
       <details id="share" data-on="3">
         <summary data-text="handOver"></summary>
         <p data-text="handOverHelp"></p>

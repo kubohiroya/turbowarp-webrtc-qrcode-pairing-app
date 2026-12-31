@@ -360,6 +360,20 @@
       [data-step='exchanging'] #progress {
         display: flex;
       }
+      #about dl {
+        margin: 0.25rem 0 0;
+      }
+      #about dl > div {
+        border-top: 1px solid #94a3b8;
+        padding: 0.375rem 0;
+      }
+      #about dt {
+        font-size: 0.85rem;
+        opacity: 0.75;
+      }
+      #about dd {
+        margin: 0;
+      }
     </style>
   </head>
   <body data-step="ready">
@@ -425,6 +439,27 @@
             <option value="15" data-text="detail15"></option>
           </select>
         </label>
+      </details>
+      <details id="about" data-on="ready" open>
+        <summary data-text="aboutMode"></summary>
+        <dl>
+          <div>
+            <dt data-text="suitedTo"></dt>
+            <dd data-text="faceSuitedTo"></dd>
+          </div>
+          <div>
+            <dt data-text="howItConnects"></dt>
+            <dd data-text="faceHow"></dd>
+          </div>
+          <div>
+            <dt data-text="whatYouDo"></dt>
+            <dd data-text="faceDo"></dd>
+          </div>
+          <div>
+            <dt data-text="howToStart"></dt>
+            <dd data-text="faceStart"></dd>
+          </div>
+        </dl>
       </details>
       <section id="result" data-on="done">
         <h2 data-text="recordTitle"></h2>
