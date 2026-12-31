@@ -41,6 +41,7 @@ export const en: Messages = {
     'Open this page on the other device and press the button at its upper right, which opens screen A.',
   settings: 'Settings',
   detail: 'Detail of the QR codes',
+  detailAuto: 'Automatic (as fine as the other camera can read)',
   detail6: 'Very coarse (up to version 6, many codes)',
   detail10many: 'Coarse (up to version 10, more codes)',
   detail10: 'Coarse (up to version 10)',

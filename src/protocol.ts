@@ -54,3 +54,19 @@ export const STALL_MS = 3000;
 export const GIVE_UP_MS = 30_000;
 /** A device out of sight for this long may have begun anew, under another number. */
 export const LOST_MS = 6000;
+
+/**
+ * How fine the codes of a connection may be, from the coarsest. The finer they are, the fewer it takes.
+ * While the devices are being placed, each shows its status now and then as fine as this, filled up to
+ * `length` characters, and tells which is the finest of the other device that it has read. So what the
+ * cameras and screens can do at this distance shows by itself. Level L makes up for its weaker
+ * correction with fewer codes; one that is not read simply stays in view.
+ */
+export const FINENESS = [
+  { version: 10, level: 'M', length: 0 },
+  { version: 16, level: 'L', length: 430 },
+  { version: 20, level: 'L', length: 645 },
+] as const;
+export const FILLING = 'x';
+/** Each of these codes, and the usual one between them, stays this long. */
+export const PROBE_MS = 200;
