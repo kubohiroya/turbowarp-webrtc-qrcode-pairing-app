@@ -32,8 +32,12 @@ export const PEERS = { show: 'one', read: 'two' } as const;
 
 /** The name and the channel of the messages of the game. */
 export const GAME = 'hockey';
-/** The first word of the device that showed its codes first: both play their part of the chord. */
+/** The first word of the device that read first: it is ready to play. One device may need a second longer than the other. */
+export const READY = 'ready';
+/** The first word of the device that showed its codes first, in answer to that: both play their part of the chord. */
 export const CHIME = 'chime';
+/** The chord does not wait longer than this for the other device. */
+export const CHORD_PATIENCE_MS = 3000;
 
 /**
  * Each of the codes of a connection stays this long. Face to face, the next one comes as soon as

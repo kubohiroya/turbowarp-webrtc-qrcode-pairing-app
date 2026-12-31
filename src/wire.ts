@@ -7,7 +7,7 @@ import {
   syncChannel,
 } from '@kubohiroya/turbowarp-webrtc/sync';
 import type { Body, GameMessage } from './hockey.js';
-import { CHIME, GAME } from './protocol.js';
+import { CHIME, GAME, READY } from './protocol.js';
 
 /** The one channel that the WebRTC blocks accept. */
 export const CHANNEL = 'tm-events';
@@ -33,7 +33,8 @@ function parseEnvelope(text: string): Envelope | undefined {
   }
 }
 
-export type WireMessage = GameMessage | { g: typeof CHIME };
+export type WireMessage =
+  GameMessage | { g: typeof CHIME } | { g: typeof READY };
 
 const words = (kind: string, ...values: number[]): string =>
   `|${[kind, ...values].join('|')}|`;
@@ -62,7 +63,7 @@ export function toWords(message: WireMessage): string {
 export function fromWords(text: unknown): WireMessage | undefined {
   if (typeof text !== 'string') return undefined;
   const [, kind, ...rest] = text.split('|');
-  if (kind === 'bye' || kind === CHIME) return { g: kind };
+  if (kind === 'bye' || kind === CHIME || kind === READY) return { g: kind };
   const [a = NaN, b = NaN, c = NaN, d = NaN] = rest.map((word) =>
     word === '' ? NaN : Number(word),
   );

@@ -1,7 +1,7 @@
 import { decodeSignal, encodeSignal } from './signal.js';
 import { median, type SpeedResult } from './record.js';
 import { messages } from './i18n.js';
-import { CHIME } from './protocol.js';
+import { CHIME, READY } from './protocol.js';
 import { CHANNEL, Wire, type WireMessage } from './wire.js';
 import type { GameMessage } from './hockey.js';
 
@@ -12,6 +12,8 @@ const GATHER_QUIET_MS = 500;
 
 export interface PeerEvents {
   onOpen(): void;
+  /** The other device is ready to play the chord. */
+  onReady(): void;
   /** The other device plays its part of the chord now. */
   onChime(): void;
   /** What the two do after the check. */
@@ -37,8 +39,11 @@ export class CheckPeer {
     this.events = events;
     this.wire = new Wire({
       send: (text) => this.requireChannel().send(text),
-      onMessage: (message) =>
-        message.g === CHIME ? events.onChime() : events.onGame(message),
+      onMessage: (message) => {
+        if (message.g === READY) events.onReady();
+        else if (message.g === CHIME) events.onChime();
+        else events.onGame(message);
+      },
     });
     this.connection = new RTCPeerConnection({
       iceServers:
