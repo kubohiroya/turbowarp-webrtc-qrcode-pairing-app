@@ -1529,6 +1529,13 @@ function puckScripts(): Script[] {
     ],
     true,
   );
+  // A loop outside of a custom block waits for the next picture after every turn, which would slow the game down.
+  const catchUp = define(
+    'たまった時間の分だけ進める',
+    [],
+    [until(x`余り < ${STEP}`, step.call(), change('余り', -STEP))],
+    true,
+  );
   const aim = define(
     'マウスか指の位置をねらう',
     [],
@@ -1570,7 +1577,7 @@ function puckScripts(): Script[] {
           // After a pause of the page, the game goes on from where it was.
           given(x`余り > 0.05`, set('余り', 0.05)),
           aim.call(),
-          until(x`余り < ${STEP}`, step.call(), change('余り', -STEP)),
+          catchUp.call(),
           given(
             x`送ってから > 0.04 and 動いている = 1 and 持っている = 1`,
             set('送ってから', 0),
@@ -1597,6 +1604,10 @@ function puckScripts(): Script[] {
         tell.call('start', x`回 + 1`, '', '', ''),
         begin.call(x`回 + 1`),
       ],
+    },
+    {
+      blocks: catchUp.script,
+      note: '「画面を再描画せずに実行する」にしてあります。そうしないと、1コマに1回しか進まず、試合がゆっくりになります。',
     },
     { blocks: step.script },
     { blocks: movePuck.script },
