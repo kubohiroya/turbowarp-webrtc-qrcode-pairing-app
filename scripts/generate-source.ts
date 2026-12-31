@@ -31,6 +31,9 @@ const EXTENSIONS = [
 const GALLERY = {
   lmsTempVars2: 'https://extensions.turbowarp.org/Lily/TempVariables2.js',
   pwldevvibration: 'https://extensions.turbowarp.org/PwLDev/vibration.js',
+  cubesterWindowControls:
+    'https://extensions.turbowarp.org/CubesterYT/WindowControls.js',
+  runtimeoptions: 'https://extensions.turbowarp.org/runtime-options.js',
 } as const;
 
 const json = (value: unknown): string => JSON.stringify(value, null, 2) + '\n';

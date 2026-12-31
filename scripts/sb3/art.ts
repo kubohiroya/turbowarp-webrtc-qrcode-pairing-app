@@ -157,7 +157,7 @@ export const corner = (label: string, width: number): string =>
   svg(
     width,
     34,
-    `<rect x="1" y="1" width="${width - 2}" height="32" rx="6" fill="#f1f5f9" stroke="#475569"/>${text(label, width / 2, 23, label === '←' ? 20 : 14, `${middle} fill="#0f172a"`)}`,
+    `<rect x="1" y="1" width="${width - 2}" height="32" rx="6" fill="#f1f5f9" stroke="#475569"/>${text(label, width / 2, 23, label.length === 1 ? 20 : 14, `${middle} fill="#0f172a"`)}`,
   );
 
 const disc = (radius: number, rings: readonly (readonly [number, string])[]) =>
