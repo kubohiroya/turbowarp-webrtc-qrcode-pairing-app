@@ -57,6 +57,7 @@ import { ROUND_SECONDS } from '../src/shepard.ts';
 import { GONE_MS, START_MS } from '../src/sight.ts';
 import {
   CHIME,
+  CHORD_PATIENCE_MS,
   FACE_ADDRESS,
   FACING,
   GAME,
@@ -64,6 +65,7 @@ import {
   LOST_MS,
   PAGE_FACE_ADDRESS,
   PEERS,
+  READY,
   TURN_MS,
 } from '../src/protocol.ts';
 import { shepard, wav, type Tone } from './sb3/sounds.ts';
@@ -416,17 +418,13 @@ function stageScripts(): Script[] {
           set('相手', pairing('pairingRemotePeer')),
           rtc('syncClock', { PEER: x`相手` }),
           set('遅れ', x`${rtc('clockRoundTrip', { PEER: x`相手` })} / 2000000`),
-          // The two play one chord together. The one that showed its codes first gives the word.
-          either(
-            x`役 = 1`,
-            [say(`|${CHIME}|`), wait(x`遅れ`)],
-            [
-              set('期限', x`${timer} + 3`),
-              waitUntil(
-                x`${condition(`${WEBRTC}_hasMessages`)} or ${timer} > 期限`,
-              ),
-            ],
+          // The two play one chord together. The one that read first says that it is ready, and the other one then gives the word.
+          given(x`役 = 2`, say(`|${READY}|`)),
+          set('期限', x`${timer} + ${CHORD_PATIENCE_MS / 1000}`),
+          waitUntil(
+            x`${condition(`${WEBRTC}_hasMessages`)} or ${timer} > 期限`,
           ),
+          given(x`役 = 1`, say(`|${CHIME}|`), wait(x`遅れ`)),
           either(x`役 = 1`, [play('connected 1')], [play('connected 2')]),
           buzz('0.12, 0.06, 0.12, 0.06, 0.12, 0.06, 0.24'),
           ...openScreen('台'),
@@ -439,6 +437,8 @@ function stageScripts(): Script[] {
   const startSession = (name: string, role: number, start: Block): Block[] => [
     set('セッション', name),
     set('役', role),
+    // What is left of the last match is not an answer to this one.
+    rtc('clearMessages'),
     either(
       contains(pairing('pairingSessions', {}), name),
       [pairing('retryPairing')],

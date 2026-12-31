@@ -1,6 +1,6 @@
 import type { GameMessage } from './hockey.js';
 import { CheckPeer } from './peer.js';
-import { CHIME } from './protocol.js';
+import { CHIME, CHORD_PATIENCE_MS, READY } from './protocol.js';
 import type { CheckRecord } from './record.js';
 import { messages } from './i18n.js';
 
@@ -23,12 +23,20 @@ export interface CheckedPeerOptions {
 /** A connection that measures itself as soon as it is up, and fills in the record. */
 export function createCheckedPeer(options: CheckedPeerOptions): CheckPeer {
   const { record } = options;
+  let otherIsReady = (): void => undefined;
+  const ready = new Promise<void>((resolve) => (otherIsReady = resolve));
   const measure = async (): Promise<void> => {
     record.sent = await peer.measure();
     if (!options.current()) return;
     record.times.finished = options.elapsed();
-    // One device gives the word, so that both ring at the same moment.
-    if (record.role === 'show') {
+    // One device gives the word once both are ready, so that they ring at the same moment.
+    if (record.role === 'read') peer.say({ g: READY });
+    else {
+      await Promise.race([
+        ready,
+        new Promise((resolve) => setTimeout(resolve, CHORD_PATIENCE_MS)),
+      ]);
+      if (!options.current()) return;
       peer.say({ g: CHIME });
       options.onChime(record.sent.rttMedian / 2);
     }
@@ -46,6 +54,7 @@ export function createCheckedPeer(options: CheckedPeerOptions): CheckPeer {
       });
       void measure().catch(options.onFail);
     },
+    onReady: () => otherIsReady(),
     onChime: () => {
       if (options.current()) options.onChime(0);
     },
