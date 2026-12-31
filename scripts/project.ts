@@ -1229,11 +1229,12 @@ const toneScripts: Script[] = [
   },
 ];
 
-const frameScripts: Script[] = [
+/** One side of the frame around the whole stage, whatever its shape. */
+const edgeScripts = (toX: Input, toY: Input): Script[] => [
   {
     blocks: [
       when('枠を光らせる'),
-      go(x`文字のX`, x`文字のY`),
+      go(toX, toY),
       block('looks_cleargraphiceffects'),
       show,
       wait(0.07),
@@ -2003,7 +2004,21 @@ export function createProject({ first }: Variant): Built {
       [picture('blank', art.puck)],
       [tone('無限音階1'), tone('無限音階2')],
     ),
-    sprite('枠', frameScripts, [picture('frame', art.frame)]),
+    ...(
+      [
+        ['上', 0, x`ステージの高さ / 2 - ${art.EDGE / 2}`],
+        ['下', 0, x`${art.EDGE / 2} - ステージの高さ / 2`],
+        ['左', x`${art.EDGE / 2} - ステージの幅 / 2`, 0],
+        ['右', x`ステージの幅 / 2 - ${art.EDGE / 2}`, 0],
+      ] as const
+    ).map(([side, toX, toY]) =>
+      sprite(`枠の${side}`, edgeScripts(toX, toY), [
+        picture(
+          'edge',
+          toX === 0 ? art.edge(WIDEST, art.EDGE) : art.edge(art.EDGE, TALL),
+        ),
+      ]),
+    ),
   ];
   return {
     project: {

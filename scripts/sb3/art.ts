@@ -119,9 +119,14 @@ export function facing(
 }
 
 /** Lights up when the camera sees the other code. */
-export const frame = full(
-  `<rect x="9" y="9" width="${STAGE.width - 18}" height="${STAGE.height - 18}" fill="none" stroke="#22c55e" stroke-width="18"/>`,
-);
+export const EDGE = 18;
+/** One side of the frame, as long as the largest stage. What is too long lies outside. */
+export const edge = (width: number, height: number): string =>
+  svg(
+    width,
+    height,
+    `<rect width="${width}" height="${height}" fill="#22c55e"/>`,
+  );
 
 export function failed(language: Language): string {
   const { page, failedHelp } = words[language];
