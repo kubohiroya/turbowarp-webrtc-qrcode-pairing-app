@@ -99,6 +99,16 @@ describe('status between two devices', () => {
       sight: SIGHT.ready,
     };
     expect(parseStatus(formatStatus(known, PAGE), PAGE)).toEqual(known);
+    const reading = {
+      ...known,
+      sight: SIGHT.started,
+      read: [false, true, true, false, true, false, true],
+    };
+    expect(formatStatus(reading, PAGE)).toBe('TWAH1111112222223;A');
+    expect(parseStatus('TWAH1111112222223;A', PAGE)).toEqual({
+      ...reading,
+      read: [...reading.read, false, false, false, false, false],
+    });
   });
 
   it.each([PAGE_FACE_ADDRESS, FACE_ADDRESS])(
@@ -120,6 +130,9 @@ describe('status between two devices', () => {
     'TWAH111111222222',
     'TWAH1111112222224',
     'TWAH11111122222211',
+    'TWAH1111112222222A',
+    'TWAH1111112222223a',
+    'TWAH1111112222223AAAAA',
   ])('ignores %s', (text) => expect(parseStatus(text, PAGE)).toBeUndefined());
 });
 
@@ -277,6 +290,64 @@ describe('two devices facing each other', () => {
     expect(a.handshake.lost).toBe(false);
     await run(a, b, time, 8000);
     expect(b.handshake.phase).toBe('connecting');
+  });
+
+  it('show the next code as soon as this one was read, and none that was read again', async () => {
+    const { time, a, b } = pair();
+    const shown: number[] = [];
+    const { show } = b.handshake['options'];
+    Object.assign(b.handshake['options'], {
+      show: (code: Shown) => {
+        const { sequenceIndex, sequenceSize } = code.read;
+        if (sequenceSize > 1 && sequenceIndex !== shown.at(-1))
+          shown.push(sequenceIndex);
+        show(code);
+      },
+    });
+    while (!shown.length) await run(a, b, time, 100);
+    const count = b.screen!.read.sequenceSize;
+    const start = time.now;
+    while (!a.events.some((event) => event.startsWith('took')))
+      await run(a, b, time, 100);
+    expect(count).toBeGreaterThan(3);
+    expect(shown).toEqual(Array.from({ length: count }, (_, index) => index));
+    expect(time.now - start).toBeLessThan(count * 350);
+    // The answer has begun, so nothing of the offer comes again.
+    await run(a, b, time, 5000);
+    expect(shown).toHaveLength(count);
+  });
+
+  it('go through what is missing when the news of it does not get back', async () => {
+    const { time, a, b } = pair();
+    while ((b.screen?.read.sequenceSize ?? 0) < 2) await run(a, b, time, 100);
+    await run(a, b, time, 6000, () => [true, false]);
+    expect(a.events.at(-1)).toBe('took offer 222222');
+  });
+
+  it('show everything again when what the other device told leads nowhere', async () => {
+    const { time, a, b } = pair();
+    while ((b.screen?.read.sequenceSize ?? 0) < 2) await run(a, b, time, 100);
+    const count = b.screen!.read.sequenceSize;
+    // The other device tells of an earlier message with as many codes.
+    const stale = new TextEncoder().encode(
+      `TWAH1111112222223${'`'.repeat(Math.ceil(count / 6))}`,
+    );
+    const seen = new Set<number>();
+    const late = new Set<number>();
+    for (let step = 0; step < 80; step += 1) {
+      time.now += 100;
+      await b.handshake.see({
+        bytes: stale,
+        sequenceIndex: -1,
+        sequenceSize: -1,
+        sequenceId: '',
+      });
+      b.handshake.tick();
+      const { sequenceIndex } = b.screen!.read;
+      if (sequenceIndex >= 0) (step < 30 ? seen : late).add(sequenceIndex);
+    }
+    expect(seen.size).toBeLessThan(2);
+    expect(late.size).toBe(count);
   });
 
   it('are not misled by a mirror or by the pair beside them', async () => {

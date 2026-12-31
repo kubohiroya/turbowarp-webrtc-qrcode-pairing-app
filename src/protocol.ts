@@ -15,9 +15,21 @@ export const FACE_ADDRESS = `${ROOT}plus/face/`;
 
 /**
  * A device that sees another one shows this, its own number, the number of the other one, and how far it is:
- * 1 sees the other, 2 wants to start, 3 has started.
+ * 1 sees the other, 2 wants to start, 3 has started. After the 3 comes, as soon as a code of
+ * the connection was read, which of them were (see `MARKS`). The other one then shows only what is missing.
  */
 export const FACING = 'TWAH';
+
+/**
+ * Which codes were read, a bit for each, 1 if it was. The first code is the highest bit of the first
+ * character, every character holds six, and the last one is filled up with 0. The 64 characters are
+ * those of ASCII from ! for 000000 to ` for 111111. There are no small letters among them, as the
+ * blocks do not tell them from capitals.
+ */
+export const MARKS = String.fromCharCode(
+  ...Array.from({ length: 64 }, (_, value) => 33 + value),
+);
+export const MARKS_EACH = 6;
 
 /** What the devices call themselves in the pairing codes: the one that shows its codes first, and the other. */
 export const PEERS = { show: 'one', read: 'two' } as const;
@@ -27,8 +39,16 @@ export const GAME = 'hockey';
 /** The first word of the device that showed its codes first: both play their part of the chord. */
 export const CHIME = 'chime';
 
-/** Each of the codes of a connection stays this long. */
+/**
+ * Each of the codes of a connection stays this long. Face to face, the next one comes as soon as
+ * the other device tells that it has read this one.
+ */
 export const TURN_MS = 350;
+/**
+ * Face to face, without news of another code read for this long, all codes go round again. What the
+ * other device told may have been about an earlier message, or it may have dropped what it read.
+ */
+export const STALL_MS = 3000;
 /**
  * Without a readable code for this long, connecting is given up, and both look for each other again.
  * Until then nothing that was read is dropped. A device that has read everything does not give up
