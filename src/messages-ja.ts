@@ -2,12 +2,13 @@
 export const ja = {
   checkTitle: 'QRコードで2台をつないで、エアホッケー',
   checkIntro:
-    'QRコードを読み合うと2台の端末が直接つながり、2つの画面が1つの台になります。アプリもアカウントも要りません。パックは、相手の画面へ飛び出していきます。まず、4つの入り口から1つを選んでください。2台とも、同じ入り口のものを使います。',
+    'QRコードを読み合うと2台の端末が直接つながり、2つの画面が1つの台になります。アプリもアカウントも要りません。パックは、相手の画面へ飛び出していきます。2つのモードから1つを選び、2台とも、同じモードの同じ版で始めてください。',
   plusTitle: 'QRコードで2台をつなぐエアホッケー（TurboWarp Plus版）',
-  pageVersion: 'ウェブページ版',
-  plusVersion: 'TurboWarp Plus版（Scratchと同じブロック）',
-  plusEdit: 'ブロックを見る',
-  plusDownload: 'ダウンロード（SB3）',
+  runPage: 'JS版で実行',
+  runPlus: 'SB3版で実行',
+  plusMenu: 'SB3版のメニュー',
+  plusEdit: 'SB3版を編集',
+  plusDownload: 'SB3版をダウンロード',
   plusOpening: 'エアホッケーを開く',
   tableLabel: '2台の端末を並べて1つの台にし、パックを打ち合う',
   rearMode: '背面カメラ併用モード',

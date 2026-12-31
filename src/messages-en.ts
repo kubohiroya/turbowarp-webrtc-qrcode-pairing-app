@@ -3,13 +3,14 @@ import type { Messages } from './i18n.js';
 export const en: Messages = {
   checkTitle: 'Air hockey on two devices, connected by QR codes',
   checkIntro:
-    'When two devices read each other’s QR codes, they connect directly, and the two screens become one table. No app and no account needed. The puck flies out of one screen and into the other. First, choose one of the four ways in. Both devices have to use the same one.',
+    'When two devices read each other’s QR codes, they connect directly, and the two screens become one table. No app and no account needed. The puck flies out of one screen and into the other. Choose one of the two modes, and start the same version of it on both devices.',
   plusTitle:
     'Air hockey on two devices, connected by QR codes (TurboWarp Plus version)',
-  pageVersion: 'Web page version',
-  plusVersion: 'TurboWarp Plus version (Scratch blocks)',
-  plusEdit: 'See the blocks',
-  plusDownload: 'Download (SB3)',
+  runPage: 'Run as JS',
+  runPlus: 'Run as SB3',
+  plusMenu: 'Menu of the SB3 version',
+  plusEdit: 'Edit the SB3 version',
+  plusDownload: 'Download the SB3 version',
   plusOpening: 'Open air hockey',
   tableLabel:
     'Two devices side by side make one table, and the puck goes back and forth',
