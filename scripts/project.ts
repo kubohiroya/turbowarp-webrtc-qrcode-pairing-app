@@ -185,6 +185,7 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   見せる番号: 0,
   見せた番号: 0,
   見せ直す: 0,
+  分け直す: 0,
   替える時刻: 0,
   // How the codes stand on the stage.
   ステージの幅: art.STAGE.width,
@@ -845,11 +846,14 @@ const ofFineness = (values: readonly (string | number)[]): Input =>
     STRING: values.join(' '),
     SPLIT: ' ',
   });
-const useFineness = pairing('setPairingQrFineness', {
-  ...session,
-  VERSION: ofFineness(FINENESS.map(({ version }) => version)),
-  LEVEL: ofFineness(FINENESS.map(({ level }) => level)),
-});
+/** `read` holds a 0 or 1 for each code. Only what was not read is split again; everything if it is empty. */
+const useFineness = (read: Input): Block =>
+  pairing('setPairingQrFineness', {
+    ...session,
+    VERSION: ofFineness(FINENESS.map(({ version }) => version)),
+    LEVEL: ofFineness(FINENESS.map(({ level }) => level)),
+    READ: read,
+  });
 
 const showCode: Block[] = [
   measure.call(),
@@ -882,7 +886,8 @@ const codeScripts: Script[] = [
       set('見せた番号', 0),
       set('印の時刻', timer),
       set('見せる番号', 0),
-      given(isScreen('つなぐ'), useFineness),
+      set('分け直す', 0),
+      given(isScreen('つなぐ'), useFineness('')),
       until(
         // Once connected, there is nothing left to show.
         x`not (${isScreen('2', 'B', 'つなぐ')}) or ${pairing('pairingQrPartCount')} = 0`,
@@ -890,10 +895,17 @@ const codeScripts: Script[] = [
           isScreen('つなぐ'),
           [
             given(
-              // This fineness is not read well enough. The same message goes on in codes one step coarser.
+              x`分け直す = 1`,
+              set('分け直す', 0),
+              useFineness(''),
+              set('見せた番号', 0),
+            ),
+            given(
+              // This fineness is not read well enough. What was not read goes on in codes one step coarser.
               x`見せる番号 > 0 and 通じた細かさ > 0 and ${timer} - 印の時刻 > ${FINE_STALL_MS / 1000}`,
               change('通じた細かさ', -1),
-              useFineness,
+              // The 0 at the end says that nothing was read, if nothing was told.
+              useFineness(x`相手が読んだ番号 & 0`),
               set('相手が読んだ番号', ''),
               set('印の時刻', timer),
               set('見せた番号', 0),
@@ -1383,6 +1395,8 @@ function watchScripts(): Script[] {
                 set('相手が読んだ印', x`読めた印`),
                 spread.call(),
                 set('印の時刻', timer),
+                // It has dropped what it had read, so the rest of the message alone is no use to it.
+                given(x`読めた印 = ''`, set('分け直す', 1)),
               ),
             ],
             [

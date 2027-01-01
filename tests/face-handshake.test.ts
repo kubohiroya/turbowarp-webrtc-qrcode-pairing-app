@@ -433,6 +433,47 @@ describe('two devices facing each other', () => {
     expect(Math.max(...sets.at(-1)!)).toBeLessThanOrEqual(10);
   });
 
+  it('go on with only what was not read when the codes become coarser', async () => {
+    const { time, sets, a, b } = automatic();
+    // The first fine code is read, and from then on only coarse ones are.
+    await through(a, b, time, 20_000, () =>
+      modulesOf([a, b].some(({ events }) => events.length) ? 10 : 40),
+    );
+    expect(b.handshake.phase).toBe('connecting');
+    expect(sets[0]).toHaveLength(2);
+    const coarse = sets.find((set) => Math.max(...set) <= 10)!;
+    expect(coarse.length).toBeLessThanOrEqual(4);
+  });
+
+  it('start the message over when the other device has dropped what it had read', async () => {
+    const { time, sets, a, b } = automatic();
+    while (!sets.length)
+      await through(a, b, time, 100, () => modulesOf(40));
+    expect(Math.max(...sets[0]!)).toBeGreaterThan(10);
+    const tell = (read: boolean[]) => {
+      const status = { from: '111111', to: '222222', sight: SIGHT.started };
+      return b.handshake.see({
+        bytes: new TextEncoder().encode(
+          formatStatus({ ...status, read }, PAGE),
+        ),
+        sequenceIndex: -1,
+        sequenceSize: -1,
+        sequenceId: '',
+      });
+    };
+    const first = [true, ...Array<boolean>(6).fill(false)];
+    await tell(first);
+    for (let step = 0; step < 30; step += 1) {
+      time.now += 100;
+      await tell(first);
+      b.handshake.tick();
+    }
+    const rest = sets.at(-1)!.length;
+    expect(Math.max(...sets.at(-1)!)).toBeLessThanOrEqual(10);
+    await tell([]);
+    expect(sets.at(-1)!.length).toBeGreaterThan(rest);
+  });
+
   it('are not misled by a mirror or by the pair beside them', async () => {
     const { time, a, b } = pair();
     const c = new Device('333333', () => time.now);

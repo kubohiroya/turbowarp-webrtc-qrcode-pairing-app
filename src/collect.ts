@@ -1,5 +1,8 @@
 import type { StructuredAppendRead } from '@kubohiroya/qrcode-structured-append';
-import { PairingAssembler } from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/qr/courier.ts';
+import {
+  PairingAssembler,
+  readPiece,
+} from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/qr/courier.ts';
 import type {
   PairingMessage,
   QrMessageKind,
@@ -46,14 +49,15 @@ export class MessageCollector {
   }
 
   /** Returns the message once every code of it has been read. */
-  public async add(read: CodeRead): Promise<PairingMessage | undefined> {
-    // A message that fits one code has no Structured Append header.
+  public add(read: CodeRead): PairingMessage | undefined {
+    // A message that fits one code, or the rest of one, has no Structured Append header.
     const single = read.sequenceSize < 2;
+    if (single && !this.assembler.takes(read.bytes)) return undefined;
     const part = {
       bytes: read.bytes,
       index: single ? 0 : read.sequenceIndex,
       count: single ? 1 : read.sequenceSize,
-      parity: single ? xor(read.bytes) : Number(read.sequenceId),
+      parity: single ? 0 : Number(read.sequenceId),
     };
     try {
       if (!this.belongs(part)) {
@@ -70,14 +74,13 @@ export class MessageCollector {
         return undefined;
       }
       if (!this.assembler.isComplete()) return undefined;
-      return await this.assembler.assemble();
+      return this.assembler.assemble();
     } catch {
       this.assembler.clear();
       return undefined;
     }
   }
 
-  /** Two sequences sometimes share a parity; then the same position holds different bytes. */
   private belongs(part: StructuredAppendRead): boolean {
     try {
       return this.assembler.add(part).result !== 'foreign';
@@ -87,8 +90,11 @@ export class MessageCollector {
   }
 }
 
-function xor(bytes: Uint8Array): number {
-  let value = 0;
-  for (const byte of bytes) value ^= byte;
-  return value;
+/** Names the message a code is of, whatever the size of its codes. Undefined if it is of none. */
+export function messageOf(read: CodeRead): string | undefined {
+  try {
+    return readPiece(read.bytes).tag;
+  } catch {
+    return undefined;
+  }
 }

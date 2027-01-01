@@ -1,9 +1,10 @@
 import { createStructuredAppend } from '@kubohiroya/qrcode-structured-append';
 import {
   createPairingCodes,
+  resplit,
   type PairingCodes,
 } from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/qr/courier.ts';
-import { MessageCollector, type CodeRead } from './collect.js';
+import { MessageCollector, messageOf, type CodeRead } from './collect.js';
 import {
   formatStatus,
   newFaceId,
@@ -74,12 +75,14 @@ export class FaceHandshake {
   public ready = false;
   private since = 0;
   /**
-   * What is being collected, by the sequence the codes name. The pair beside may be in view as well,
+   * What is being collected, by the message the codes name. The pair beside may be in view as well,
    * and its codes must not push out what was read. Undefined while no message is expected.
    */
   private collectors: Map<string, MessageCollector> | undefined;
   private replyTo = '';
   private read = 0;
+  /** The message that `marks` is about. */
+  private reading = '';
   private codes: PairingCodes | undefined;
   /** The codes of the message that was taken. They stay in view, and tell that the other device does. */
   private taken = '';
@@ -95,6 +98,8 @@ export class FaceHandshake {
   /** The same about the own codes, as the other device tells. */
   private theirMarks: readonly boolean[] = [];
   private theirMarksAt = 0;
+  /** What it told last. It goes on telling so until it has read one of the codes now in use. */
+  private told = '';
   /** An answer shows that the whole offer was read. */
   private answered = false;
   /** The finest code of the other device that was read, and the finest own one that it has read. */
@@ -166,23 +171,34 @@ export class FaceHandshake {
     }
     // A foreign code beside the other device says nothing about where that one is.
     if (code.sequenceSize > 1) this.options.onSight?.();
-    if (this.taken && code.sequenceId === this.taken) {
+    const name = messageOf(code);
+    if (name === undefined) return;
+    if (this.taken && name === this.taken) {
       this.seenAt = this.now();
       return;
     }
     const { collectors } = this;
     if (!collectors || (this.phase === 'aligning' && !this.ready)) return;
-    const collector = collectors.get(code.sequenceId) ?? this.newCollector();
-    collectors.set(code.sequenceId, collector);
-    const message = await collector.add(code);
-    if (this.stopped || collectors !== this.collectors) return;
+    const collector = collectors.get(name) ?? this.newCollector();
+    collectors.set(name, collector);
+    const message = collector.add(code);
     const { received, required } = collector.progress;
-    if (!message && !received) collectors.delete(code.sequenceId);
+    if (!message && !received) {
+      collectors.delete(name);
+      if (name === this.reading) {
+        // What was read did not fit together. The other device has to know that all of it is needed again.
+        this.reading = '';
+        this.read = 0;
+        this.marks = [];
+        this.display();
+      }
+    }
     // The first few codes may not tell yet whose they are. That matters only with others in view.
     if (!message && (!received || (collectors.size > 1 && !collector.verified)))
       return;
     // The other device shows its codes only after it has started.
     this.look(SIGHT.started);
+    this.reading = name;
     const { missing } = collector.progress;
     this.marks = Array.from(
       { length: required },
@@ -198,7 +214,7 @@ export class FaceHandshake {
     }
     if (message) {
       this.collectors = undefined;
-      this.taken = code.sequenceId;
+      this.taken = name;
     }
     this.display();
     if (message)
@@ -237,9 +253,16 @@ export class FaceHandshake {
   /** The other device tells which of the own codes it has read. */
   private hearMarks(marks: readonly boolean[]): void {
     if (this.phase !== 'exchanging' || !this.codes) return;
-    if (String(marks) !== String(this.theirMarks)) {
+    if (String(marks) !== this.told) {
+      this.told = String(marks);
       this.theirMarks = marks;
       this.theirMarksAt = this.now();
+      if (!marks.length) {
+        // It has dropped what it had read, so the rest of the message alone is no use to it.
+        const { maxVersion, errorCorrectionLevel: level } = this.detail;
+        this.present(resplit(this.codes, level, maxVersion));
+        return;
+      }
     }
     if (
       this.current !== undefined &&
@@ -303,7 +326,7 @@ export class FaceHandshake {
     this.phase = 'aligning';
     this.round += 1;
     this.codes = undefined;
-    this.taken = '';
+    this.taken = this.reading = this.told = '';
     this.read = 0;
     this.current = undefined;
     this.marks = this.theirMarks = [];
@@ -375,16 +398,12 @@ export class FaceHandshake {
     this.turn();
   }
 
-  /** The same message in codes one step coarser, as this fineness is not read well enough. */
+  /** What was not read of the message, in codes one step coarser, as this fineness is not read well enough. */
   private coarsen(codes: PairingCodes): void {
+    const read = codes.symbols.map((_, index) => this.isRead(index));
     this.theirFinest -= 1;
     const { maxVersion, errorCorrectionLevel: level } = this.detail;
-    const symbols = createStructuredAppend(codes.text, { level, maxVersion });
-    this.present({
-      ...codes,
-      symbols,
-      svgs: symbols.map((symbol) => symbol.toSvg()),
-    });
+    this.present(resplit(codes, level, maxVersion, read));
   }
 
   private collect(replyTo = ''): void {

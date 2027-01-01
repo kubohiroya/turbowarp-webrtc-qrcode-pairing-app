@@ -1,7 +1,7 @@
 /**
  * What two devices show and send to each other. The page and the project made of blocks do the same,
  * so either can play with either. The WebRTC and pairing blocks set the form of the rest:
- * the pairing codes (`twqr/2`), the data channel and the envelope of a message.
+ * the pairing codes (`twqr/3`), the data channel and the envelope of a message.
  */
 const ROOT =
   'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/';
@@ -50,7 +50,7 @@ export const TURN_MS = 350;
  */
 export const STALL_MS = 3000;
 /**
- * The same for codes finer than the coarsest: the message goes on in codes one step coarser. A camera that
+ * The same for codes finer than the coarsest: what was not read goes on in codes one step coarser. A camera that
  * read a fine code once may do so only now and then, and waiting for it takes longer than more codes do.
  */
 export const FINE_STALL_MS = 1000;
