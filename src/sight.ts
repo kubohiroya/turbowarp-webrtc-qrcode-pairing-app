@@ -2,8 +2,6 @@
 export const BEAT_MS = 500;
 /** Longer than a code takes to change, and than the odd picture without a readable one. */
 export const GONE_MS = 800;
-/** Devices that see each other for this long start, or go on, without being told to. */
-export const START_MS = 1000;
 /** A whole message has a longer vibration of its own, which a beat would cut off. */
 const REST_MS = 1000;
 
