@@ -21,9 +21,11 @@ No app and no account needed. Both devices have to be on a network that lets dev
 
 The connection lives in this page only. It cannot be handed over to another app or SB3 project.
 
+In the face-to-face mode, each device tells the other, in its own code, which codes of the connection it has read. The other one shows only those that are missing, and goes on to the next as soon as one was read.
+
 In the face-to-face mode, the code on a screen larger than a phone begins about as wide as a phone (an estimate of 65 mm), so that the two can stay close enough to read each other. Its size and place can be changed.
 
-In the face-to-face mode, each device tells the other, in its own code, which codes of the connection it has read. The other one shows only those that are missing, and goes on to the next as soon as one was read.
+How fine the codes are is found out by itself: while the devices are being placed, they also show finer codes, and the finest that the other camera has read is used. So there are fewer codes and connecting is faster. If they can no longer be read, coarser ones take their place.
 
 In the face-to-face mode, the edge of the screen lights up gray and the device vibrates briefly every half second while it can read the other code. It lights up green when a code that the connection still needs was read. Meanwhile it plays a tone that seems to rise for ever (Shepard's tone). Once the code is out of sight, it vibrates twice and keeps still. Only some browsers on Android can vibrate; on an iPhone or iPad there are only the edge and the tone.
 

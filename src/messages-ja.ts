@@ -39,6 +39,7 @@ export const ja = {
     '相手のデバイスで次のページを開き、画面の右上のボタン（画面Aを開く）を押してもらいます。',
   settings: '設定',
   detail: 'QRコードの細かさ',
+  detailAuto: '自動（相手のカメラが読めるうちで最も細かく）',
   detail6: 'とても粗い（version 6 まで・枚数は多い）',
   detail10many: '粗い（version 10 まで・枚数は多い）',
   detail10: '粗い（version 10 まで）',

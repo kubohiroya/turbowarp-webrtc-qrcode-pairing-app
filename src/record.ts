@@ -22,7 +22,7 @@ export interface CheckRecord {
   readonly face?: boolean;
   role: Role;
   readonly ice: 'lan' | 'stun';
-  readonly maxVersion: number;
+  maxVersion: number;
   readonly cameraBeforeCode: boolean;
   userAgent: string;
   camera: string;

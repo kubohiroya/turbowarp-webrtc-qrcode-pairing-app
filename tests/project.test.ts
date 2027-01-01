@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { featureFlags } from '../config/feature-flags.ts';
 import { createProject, READER_ADDRESS } from '../scripts/project.ts';
 import { x } from '../scripts/sb3/blocks.ts';
-import { FACE_ADDRESS } from '../src/protocol.js';
+import { FACE_ADDRESS, FINENESS } from '../src/protocol.js';
 import { projectLinks } from '../src/plus-links.js';
 
 interface Entry {
@@ -188,10 +188,10 @@ describe('air hockey made of blocks', () => {
   });
 
   it('shows its codes no finer than the page does', () => {
-    for (const page of ['face', 'rear'])
-      expect(read(`${page}/index.html`)).toContain(
-        '<option value="10" selected',
-      );
+    expect(read('rear/index.html')).toContain('<option value="10" selected');
+    // Face to face, both begin with the same and find out by themselves how fine the codes may be.
+    expect(read('face/index.html')).toContain('<option value="0" selected');
+    expect(FINENESS[0]).toMatchObject({ version: 10, level: 'M' });
     expect(
       read(
         'node_modules/@kubohiroya/turbowarp-webrtc-qrcode-pairing/README.md',

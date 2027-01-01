@@ -1,7 +1,7 @@
 /**
  * What two devices show and send to each other. The page and the project made of blocks do the same,
  * so either can play with either. The WebRTC and pairing blocks set the form of the rest:
- * the pairing codes (`twqr/2`), the data channel and the envelope of a message.
+ * the pairing codes (`twqr/3`), the data channel and the envelope of a message.
  */
 const ROOT =
   'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/';
@@ -50,6 +50,11 @@ export const TURN_MS = 350;
  */
 export const STALL_MS = 3000;
 /**
+ * The same for codes finer than the coarsest: what was not read goes on in codes one step coarser. A camera that
+ * read a fine code once may do so only now and then, and waiting for it takes longer than more codes do.
+ */
+export const FINE_STALL_MS = 1000;
+/**
  * Without a readable code for this long, connecting is given up, and both look for each other again.
  * Until then nothing that was read is dropped. A device that has read everything does not give up
  * for this reason at all: the connection needs no more codes. The other one cannot know that, so
@@ -58,3 +63,19 @@ export const STALL_MS = 3000;
 export const GIVE_UP_MS = 30_000;
 /** A device out of sight for this long may have begun anew, under another number. */
 export const LOST_MS = 6000;
+
+/**
+ * How fine the codes of a connection may be, from the coarsest. The finer they are, the fewer it takes.
+ * While the devices are being placed, each shows its status now and then as fine as this, filled up to
+ * `length` characters, and tells which is the finest of the other device that it has read. So what the
+ * cameras and screens can do at this distance shows by itself. Level L makes up for its weaker
+ * correction with fewer codes; one that is not read simply stays in view.
+ */
+export const FINENESS = [
+  { version: 10, level: 'M', length: 0 },
+  { version: 16, level: 'L', length: 430 },
+  { version: 20, level: 'L', length: 645 },
+] as const;
+export const FILLING = 'x';
+/** Each of these codes, and the usual one between them, stays this long. */
+export const PROBE_MS = 200;

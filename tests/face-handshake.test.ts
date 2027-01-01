@@ -98,7 +98,16 @@ describe('status between two devices', () => {
       to: '222222',
       sight: SIGHT.ready,
     };
-    expect(parseStatus(formatStatus(known, PAGE), PAGE)).toEqual(known);
+    expect(parseStatus(formatStatus(known, PAGE), PAGE)).toEqual({
+      ...known,
+      finest: 0,
+      fineness: 0,
+    });
+    for (const finest of [0, 1, 2])
+      for (const fineness of [0, 1, 2]) {
+        const probe = { ...known, finest, fineness };
+        expect(parseStatus(formatStatus(probe, PAGE), PAGE)).toEqual(probe);
+      }
     const reading = {
       ...known,
       sight: SIGHT.started,
@@ -147,8 +156,9 @@ describe('status between two devices', () => {
     `${PAGE}#1111111`,
     'TWAH111111222222',
     'TWAH1111112222224',
-    'TWAH11111122222211',
+    'TWAH1111112222222',
     'TWAH1111112222222A',
+    'TWAH11111122222223',
     'TWAH1111112222223é',
     'TWAH1111112222223AAAAA',
   ])('ignores %s', (text) => expect(parseStatus(text, PAGE)).toBeUndefined());
@@ -366,6 +376,101 @@ describe('two devices facing each other', () => {
     }
     expect(seen.size).toBeLessThan(2);
     expect(late.size).toBe(count);
+  });
+
+  /** What the cameras can read: nothing with more modules than the limit of that moment. */
+  const through = async (
+    a: Device,
+    b: Device,
+    time: { now: number },
+    ms: number,
+    most: () => number,
+  ): Promise<void> => {
+    const modules = ({ svg }: Shown): number =>
+      Number(/viewBox="0 0 (\d+)/u.exec(svg)?.[1]);
+    for (let step = 0; step < ms / 100; step += 1)
+      await run(a, b, time, 100, () => [
+        b.screen !== undefined && modules(b.screen) <= most(),
+        a.screen !== undefined && modules(a.screen) <= most(),
+      ]);
+  };
+  const modulesOf = (version: number): number => 17 + 4 * version + 8;
+  const automatic = () => {
+    const time = { now: 0 };
+    const sets: number[][] = [];
+    const onCodes: FaceOptions['onCodes'] = ({ symbols }) =>
+      void sets.push(symbols.map(({ version }) => version));
+    const text = 'aZ'.repeat(550);
+    const make = (id: string) =>
+      new Device(id, () => time.now, text, { onCodes, maxVersion: 0 });
+    return { time, sets, a: make('111111'), b: make('222222') };
+  };
+
+  it.each([
+    [40, 20, 2],
+    [20, 20, 2],
+    [19, 16, 3],
+    [15, 10, 8],
+  ])(
+    'use the finest codes that cameras which read up to version %i can read',
+    async (limit, version, count) => {
+      const { time, sets, a, b } = automatic();
+      await through(a, b, time, 12_000, () => modulesOf(limit));
+      expect(b.handshake.phase).toBe('connecting');
+      expect(sets).toHaveLength(2);
+      for (const set of sets) {
+        expect(Math.max(...set)).toBeLessThanOrEqual(version);
+        expect(set.length).toBeLessThanOrEqual(count);
+      }
+    },
+  );
+
+  it('go back to coarse codes when the fine ones can no longer be read', async () => {
+    const { time, sets, a, b } = automatic();
+    await through(a, b, time, 20_000, () => modulesOf(sets.length ? 10 : 40));
+    expect(b.handshake.phase).toBe('connecting');
+    expect(Math.max(...sets[0]!)).toBeGreaterThan(10);
+    expect(Math.max(...sets.at(-1)!)).toBeLessThanOrEqual(10);
+  });
+
+  it('go on with only what was not read when the codes become coarser', async () => {
+    const { time, sets, a, b } = automatic();
+    // The first fine code is read, and from then on only coarse ones are.
+    await through(a, b, time, 20_000, () =>
+      modulesOf([a, b].some(({ events }) => events.length) ? 10 : 40),
+    );
+    expect(b.handshake.phase).toBe('connecting');
+    expect(sets[0]).toHaveLength(2);
+    const coarse = sets.find((set) => Math.max(...set) <= 10)!;
+    expect(coarse.length).toBeLessThanOrEqual(4);
+  });
+
+  it('start the message over when the other device has dropped what it had read', async () => {
+    const { time, sets, a, b } = automatic();
+    while (!sets.length) await through(a, b, time, 100, () => modulesOf(40));
+    expect(Math.max(...sets[0]!)).toBeGreaterThan(10);
+    const tell = (read: boolean[]) => {
+      const status = { from: '111111', to: '222222', sight: SIGHT.started };
+      return b.handshake.see({
+        bytes: new TextEncoder().encode(
+          formatStatus({ ...status, read }, PAGE),
+        ),
+        sequenceIndex: -1,
+        sequenceSize: -1,
+        sequenceId: '',
+      });
+    };
+    const first = [true, ...Array<boolean>(6).fill(false)];
+    await tell(first);
+    for (let step = 0; step < 30; step += 1) {
+      time.now += 100;
+      await tell(first);
+      b.handshake.tick();
+    }
+    const rest = sets.at(-1)!.length;
+    expect(Math.max(...sets.at(-1)!)).toBeLessThanOrEqual(10);
+    await tell([]);
+    expect(sets.at(-1)!.length).toBeGreaterThan(rest);
   });
 
   it('are not misled by a mirror or by the pair beside them', async () => {

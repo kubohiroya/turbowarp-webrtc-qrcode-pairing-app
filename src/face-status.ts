@@ -1,6 +1,8 @@
 import {
   FACE_ADDRESS,
   FACING,
+  FILLING,
+  FINENESS,
   MARKS_EACH,
   PAGE_FACE_ADDRESS,
 } from './protocol.js';
@@ -20,11 +22,15 @@ export interface FaceStatus {
   readonly sight: Sight;
   /** Once started: which codes of the other device were read. Nothing before the first. Filled up to a multiple of seven. */
   readonly read?: readonly boolean[];
+  /** Until started: the finest code of the other device that was read, as an index of `FINENESS`. */
+  readonly finest?: number;
+  /** Until started: how fine this code is itself. */
+  readonly fineness?: number;
 }
 
 const ID = /^[1-9][0-9]{5}$/u;
 const WORD = new RegExp(
-  `^${FACING}([1-9][0-9]{5})([1-9][0-9]{5})(?:([12])|3([^]{0,3}))$`,
+  `^${FACING}([1-9][0-9]{5})([1-9][0-9]{5})(?:([12])([0-${FINENESS.length - 1}])${FILLING}*|3([^]{0,3}))$`,
   'u',
 );
 
@@ -57,9 +63,14 @@ export function newFaceId(): string {
  * After that it is a short word, which makes a coarser code.
  */
 export function formatStatus(status: FaceStatus, page: string): string {
-  return status.to && status.sight
-    ? `${FACING}${status.from}${status.to}${status.sight}${status.sight === SIGHT.started ? pack(status.read ?? []) : ''}`
-    : `${address(page)}#${status.from}`;
+  if (!status.to || !status.sight) return `${address(page)}#${status.from}`;
+  const word = `${FACING}${status.from}${status.to}${status.sight}`;
+  return status.sight === SIGHT.started
+    ? word + pack(status.read ?? [])
+    : `${word}${status.finest ?? 0}`.padEnd(
+        FINENESS[status.fineness ?? 0]?.length ?? 0,
+        FILLING,
+      );
 }
 
 /** The same for every way of writing the address of the page. */
@@ -72,7 +83,7 @@ export function parseStatus(
   text: string,
   page: string,
 ): FaceStatus | undefined {
-  const [, from, to, sight, read] = WORD.exec(text) ?? [];
+  const [, from, to, sight, finest, read] = WORD.exec(text) ?? [];
   if (from && to) {
     if (read && [...read].some((character) => character > '\x7f'))
       return undefined;
@@ -81,6 +92,14 @@ export function parseStatus(
       to,
       sight: sight ? (Number(sight) as Sight) : SIGHT.started,
       ...(read ? { read: unpack(read) } : {}),
+      ...(sight
+        ? {
+            finest: Number(finest),
+            fineness: FINENESS.findLastIndex(
+              ({ length }) => text.length >= length,
+            ),
+          }
+        : {}),
     };
   }
   const [place = '', id = '', more] = text.split('#');

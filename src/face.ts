@@ -451,6 +451,10 @@ async function start(): Promise<void> {
     },
     onCodes: (codes) => {
       mine.ownCodes = codes.svgs.length;
+      // Chosen by itself, it is only known now.
+      mine.maxVersion = Math.max(
+        ...codes.symbols.map(({ version }) => version),
+      );
       mine.times.codeShown = elapsed();
       mine.gatheringCompleted = peer?.gatheringCompleted ?? false;
       mine.candidates = countCandidates(peer?.localSdp ?? '');
