@@ -31,8 +31,8 @@
     "template:init": "node scripts/init-app.ts"
   },
   "dependencies": {
-    "@kubohiroya/qrcode-structured-append": "0.3.0",
-    "@kubohiroya/turbowarp-webrtc-qrcode-pairing": "0.11.0",
+    "@kubohiroya/qrcode-structured-append": "0.3.3",
+    "@kubohiroya/turbowarp-webrtc-qrcode-pairing": "0.11.1",
     "zxing-wasm": "3.1.8"
   },
   "devDependencies": {

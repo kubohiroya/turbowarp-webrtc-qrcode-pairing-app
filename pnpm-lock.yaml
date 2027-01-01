@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@kubohiroya/qrcode-structured-append':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.3.3
+        version: 0.3.3
       '@kubohiroya/turbowarp-webrtc-qrcode-pairing':
-        specifier: 0.11.0
-        version: 0.11.0(@kubohiroya/turbowarp-camera-source@0.27.0)(@kubohiroya/turbowarp-webrtc@0.9.4)(@kubohiroya/turbowarp-zxing@0.12.4(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6))
+        specifier: 0.11.1
+        version: 0.11.1(@kubohiroya/turbowarp-camera-source@0.27.0)(@kubohiroya/turbowarp-webrtc@0.9.4)(@kubohiroya/turbowarp-zxing@0.12.4(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6))
       zxing-wasm:
         specifier: 3.1.8
         version: 3.1.8(@types/emscripten@1.41.6)
@@ -140,8 +140,8 @@ packages:
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
 
-  '@kubohiroya/qrcode-structured-append@0.3.0':
-    resolution: {integrity: sha512-6F8XFMjNqU6BCaajTMbg76JIaY7+IujGcp85h1uMdoCZx3zsbG5JCTdjcgtYYKYnF2GeGeWCQqu8CwriBbVOMg==}
+  '@kubohiroya/qrcode-structured-append@0.3.3':
+    resolution: {integrity: sha512-3vYI2SDKAatzzAcxFKmxTn829TP+Iw5I9KSzrpuW+Chg1OPTXZ/sbAWfVsAUGTWKzCjsa8brOrynwR/DFWyr6A==}
     engines: {node: '>=24'}
 
   '@kubohiroya/sb3-toolchain@0.39.0':
@@ -173,8 +173,8 @@ packages:
       react:
         optional: true
 
-  '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.11.0':
-    resolution: {integrity: sha512-Vom5zqqFj1FjlRaNIcgGJK2tsWHavE8ktq6YaYDVofuSaQxcZLLmxQRW4FLgmNp8oThCitJJY2vWuj73mtexoA==}
+  '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.11.1':
+    resolution: {integrity: sha512-rsE6s8SP05owm8FWaGWC/hoqbPMyowASsvMk1JtlfGXSUmQeXYFlCNwuuourGWGHv3qeQeZQuJkuH4OA/J6ocQ==}
     engines: {node: '>=24'}
     peerDependencies:
       '@kubohiroya/turbowarp-camera-source': ^0.26.2 || ^0.27.0
@@ -1290,7 +1290,7 @@ snapshots:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  '@kubohiroya/qrcode-structured-append@0.3.0': {}
+  '@kubohiroya/qrcode-structured-append@0.3.3': {}
 
   '@kubohiroya/sb3-toolchain@0.39.0(supports-color@7.2.0)':
     dependencies:
@@ -1323,9 +1323,9 @@ snapshots:
       '@kubohiroya/turbowarp-extension-loader': 0.19.2
       '@turbowarp/jszip': 3.12.0
 
-  '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.11.0(@kubohiroya/turbowarp-camera-source@0.27.0)(@kubohiroya/turbowarp-webrtc@0.9.4)(@kubohiroya/turbowarp-zxing@0.12.4(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6))':
+  '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.11.1(@kubohiroya/turbowarp-camera-source@0.27.0)(@kubohiroya/turbowarp-webrtc@0.9.4)(@kubohiroya/turbowarp-zxing@0.12.4(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6))':
     dependencies:
-      '@kubohiroya/qrcode-structured-append': 0.3.0
+      '@kubohiroya/qrcode-structured-append': 0.3.3
     optionalDependencies:
       '@kubohiroya/turbowarp-camera-source': 0.27.0
       '@kubohiroya/turbowarp-webrtc': 0.9.4
