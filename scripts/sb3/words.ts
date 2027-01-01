@@ -14,8 +14,9 @@ export const words = {
       'もう一度試してください。',
     ],
     placing: [
-      '2台の上の辺どうしを合わせて置くと、',
-      '2つの画面が1つの台になります。',
+      '黄色い線のある辺どうしを合わせて置くと、',
+      '1つの台になります。線が手前にあるときは、',
+      '右下の矢印のボタンで上下を逆にします。',
       '先に5点取った方の勝ちです。',
     ],
     faceIntro: [
@@ -47,8 +48,9 @@ export const words = {
       'and try again.',
     ],
     placing: [
-      'Put the upper edges of the two devices',
-      'together. The two screens are one table.',
+      'Put the edges with the yellow lines',
+      'together to make one table. If the line is at',
+      'your end, turn it with the arrows below.',
       'The first to score 5 wins.',
     ],
     faceIntro: [
