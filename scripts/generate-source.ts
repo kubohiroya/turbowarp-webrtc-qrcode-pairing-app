@@ -34,6 +34,7 @@ const GALLERY = {
   cubesterWindowControls:
     'https://extensions.turbowarp.org/CubesterYT/WindowControls.js',
   runtimeoptions: 'https://extensions.turbowarp.org/runtime-options.js',
+  navigatorinfo: 'https://extensions.turbowarp.org/navigator.js',
   strings: 'https://extensions.turbowarp.org/text.js',
 } as const;
 
