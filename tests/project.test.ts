@@ -346,7 +346,7 @@ describe('air hockey made of blocks', () => {
   it.each([
     [
       'turbowarp-zxing/dist/zxing.js',
-      '315e0fa588ebb109f2e061a03c2818d8d98355ab6bc1f869bd6799eede1d9496',
+      '2a98cd3a4c8150cbdf854028bc18dbb1df1fa27fd9a176e9729510bfb039f165',
     ],
   ])('embeds the published build of %s', (path, digest) => {
     const code = readFileSync(

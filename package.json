@@ -40,7 +40,7 @@
     "@kubohiroya/sb3-toolchain": "^0.39.0",
     "@kubohiroya/turbowarp-camera-source": "0.27.0",
     "@kubohiroya/turbowarp-webrtc": "0.9.4",
-    "@kubohiroya/turbowarp-zxing": "0.12.2",
+    "@kubohiroya/turbowarp-zxing": "0.12.3",
     "@types/node": "24.19.4",
     "eslint": "9.39.5",
     "prettier": "3.10.1",
