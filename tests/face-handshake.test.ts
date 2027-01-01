@@ -447,8 +447,7 @@ describe('two devices facing each other', () => {
 
   it('start the message over when the other device has dropped what it had read', async () => {
     const { time, sets, a, b } = automatic();
-    while (!sets.length)
-      await through(a, b, time, 100, () => modulesOf(40));
+    while (!sets.length) await through(a, b, time, 100, () => modulesOf(40));
     expect(Math.max(...sets[0]!)).toBeGreaterThan(10);
     const tell = (read: boolean[]) => {
       const status = { from: '111111', to: '222222', sight: SIGHT.started };
