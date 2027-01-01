@@ -10,12 +10,17 @@ import {
   type GameMessage,
 } from './hockey.js';
 import { messages } from './i18n.js';
+import { TURN_ICON, UPSIDE_DOWN_AT_FIRST } from './turned.js';
 
 const STYLE = `
 .hockey { background: #020617; color: #fff; display: flex; flex-direction: column; inset: 0; position: fixed; touch-action: none; user-select: none; -webkit-user-select: none; z-index: 2; }
+/* Everything turns, for a user who sits at the other end of the device. */
+.hockey.turned { transform: rotate(180deg); }
 .hockey canvas { cursor: none; display: block; flex: 1 1 0; min-height: 0; width: 100%; }
 .hockey-bar { align-items: center; display: grid; gap: .5rem; grid-template-columns: 1fr auto 1fr; padding: .25rem .5rem; }
-.hockey-bar button { font-size: 1.25rem; justify-self: start; min-height: 2.25rem; min-width: 3rem; padding: .125rem .75rem; }
+.hockey-bar div:first-child { display: flex; gap: .25rem; }
+.hockey-bar button { font-size: 1.25rem; min-height: 2.25rem; min-width: 3rem; padding: .125rem .75rem; }
+.hockey-bar svg { display: block; height: 1.5rem; margin: auto; width: 1.5rem; }
 .hockey-score { font-size: 1.5rem; font-variant-numeric: tabular-nums; font-weight: 700; }
 .hockey-score b:first-child { color: var(--mine); }
 .hockey-score b:last-child { color: var(--theirs); }
@@ -29,8 +34,8 @@ const STYLE = `
 .hockey-count { font-size: 30vmin; font-weight: 800; inset: 0 0 4rem; display: grid; place-items: center; pointer-events: none; position: absolute; }
 `;
 
-/** Two devices with their upper edges together, which makes one table. */
-const PLACING = `<svg viewBox="0 0 120 130" aria-hidden="true"><g fill="#0f172a" stroke="#cbd5e1" stroke-width="2.5"><rect x="35" y="3" width="50" height="60" rx="6"/><rect x="35" y="67" width="50" height="60" rx="6"/></g><circle cx="60" cy="22" r="6" fill="#fb7185"/><circle cx="60" cy="108" r="6" fill="#38bdf8"/><path d="M58 98 48 65 66 36" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3"/><circle cx="66" cy="36" r="4" fill="#facc15"/></svg>`;
+/** Two devices with the edges of their yellow lines together, which makes one table. */
+const PLACING = `<svg viewBox="0 0 120 130" aria-hidden="true"><g fill="#0f172a" stroke="#cbd5e1" stroke-width="2.5"><rect x="35" y="3" width="50" height="60" rx="6"/><rect x="35" y="67" width="50" height="60" rx="6"/></g><path d="M38 61.5h44M38 68.5h44" stroke="#facc15" stroke-width="3"/><circle cx="60" cy="22" r="6" fill="#fb7185"/><circle cx="60" cy="108" r="6" fill="#38bdf8"/><path d="M58 98 48 65 66 36" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3"/><circle cx="66" cy="36" r="4" fill="#facc15"/></svg>`;
 
 const note = (
   pitch: number,
@@ -74,12 +79,15 @@ export interface HockeyView {
   close(): void;
 }
 
+/** Which way up the table is, until the page is closed. */
+let turned = UPSIDE_DOWN_AT_FIRST;
+
 /** Covers the page with the table, from the connection until the user goes back. */
 export function openHockey(options: HockeyViewOptions): HockeyView {
   const root = document.createElement('section');
   root.className = 'hockey';
   root.setAttribute('aria-label', messages.hockey);
-  root.innerHTML = `<style>${STYLE}</style><canvas></canvas><div class="hockey-count" hidden></div><div class="hockey-card" role="status"><h2></h2>${PLACING}<p></p><p></p><button type="button"></button></div><div class="hockey-bar"><button type="button">←</button><div class="hockey-score"><b>0</b> – <b>0</b></div><div class="hockey-delay"></div></div>`;
+  root.innerHTML = `<style>${STYLE}</style><canvas></canvas><div class="hockey-count" hidden></div><div class="hockey-card" role="status"><h2></h2>${PLACING}<p></p><p></p><button type="button"></button></div><div class="hockey-bar"><div><button type="button">←</button><button type="button">${TURN_ICON}</button></div><div class="hockey-score"><b>0</b> – <b>0</b></div><div class="hockey-delay"></div></div>`;
   const [own, other] = options.first
     ? COLOURS
     : ([COLOURS[1], COLOURS[0]] as const);
@@ -95,13 +103,18 @@ export function openHockey(options: HockeyViewOptions): HockeyView {
     ...root.querySelectorAll<HTMLElement>('.hockey-card p'),
   ] as [HTMLElement, HTMLElement];
   const action = find<HTMLButtonElement>('.hockey-card button');
-  const back = find<HTMLButtonElement>('.hockey-bar button');
+  const [back, turn] = [
+    ...root.querySelectorAll<HTMLButtonElement>('.hockey-bar button'),
+  ] as [HTMLButtonElement, HTMLButtonElement];
   const [mine, theirs] = [
     ...root.querySelectorAll<HTMLElement>('.hockey-score b'),
   ] as [HTMLElement, HTMLElement];
   const count = find('.hockey-count');
   back.setAttribute('aria-label', messages.leaveHockey);
   back.title = messages.leaveHockey;
+  turn.setAttribute('aria-label', messages.turnTable);
+  turn.title = messages.turnTable;
+  root.classList.toggle('turned', turned);
   find('.hockey-delay').textContent = messages.delayOf(
     options.delayMs < 1 ? '1' : String(Math.round(options.delayMs)),
   );
@@ -273,11 +286,14 @@ export function openHockey(options: HockeyViewOptions): HockeyView {
   }
 
   const follow = (event: PointerEvent): void => {
-    const { left: x, top: y } = canvas.getBoundingClientRect();
+    const place = canvas.getBoundingClientRect();
     const { scale, left } = layout();
     game.moveTo(
-      (event.clientX - x - left) / scale,
-      (event.clientY - y) / scale,
+      ((turned ? place.right - event.clientX : event.clientX - place.left) -
+        left) /
+        scale,
+      (turned ? place.bottom - event.clientY : event.clientY - place.top) /
+        scale,
     );
   };
   canvas.addEventListener('pointerdown', (event) => {
@@ -288,6 +304,10 @@ export function openHockey(options: HockeyViewOptions): HockeyView {
   action.addEventListener('click', () => {
     if (alone) options.onLeave();
     else game.start();
+  });
+  turn.addEventListener('click', () => {
+    turned = !turned;
+    root.classList.toggle('turned', turned);
   });
   back.addEventListener('click', () => {
     if (!alone) options.send({ g: 'bye' });

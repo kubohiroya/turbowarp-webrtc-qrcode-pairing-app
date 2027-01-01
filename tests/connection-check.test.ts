@@ -31,7 +31,7 @@ const reads = (codes: PairingCodes): CodeRead[] =>
     sequenceId: codes.symbols.length > 1 ? String(symbol.parity) : '',
   }));
 
-const offer = (payload: string, maxVersion = 15): Promise<PairingCodes> =>
+const offer = (payload: string, maxVersion = 15): PairingCodes =>
   createPairingCodes(payload, {
     kind: 'offer',
     senderPeerId: 'show',
@@ -39,36 +39,33 @@ const offer = (payload: string, maxVersion = 15): Promise<PairingCodes> =>
     maxVersion,
   });
 
-async function collect(
-  collector: MessageCollector,
-  codes: readonly CodeRead[],
-) {
+function collect(collector: MessageCollector, codes: readonly CodeRead[]) {
   let message;
-  for (const read of codes) message = (await collector.add(read)) ?? message;
+  for (const read of codes) message = collector.add(read) ?? message;
   return message;
 }
 
 describe('connection check: collecting codes', () => {
   it('joins the codes in any order, with repeats', async () => {
-    const all = reads(await offer('A'.repeat(1250)));
+    const all = reads(offer('A'.repeat(1250)));
     expect(all.length).toBeGreaterThan(1);
     const shuffled = all.reverse().flatMap((read) => [read, read]);
-    const message = await collect(new MessageCollector('offer'), shuffled);
+    const message = collect(new MessageCollector('offer'), shuffled);
     expect(message?.payload).toBe('A'.repeat(1250));
   });
 
   it('reads a message that fits a single code', async () => {
-    const all = reads(await offer('B'.repeat(1250), 40));
+    const all = reads(offer('B'.repeat(1250), 40));
     expect(all).toHaveLength(1);
-    expect((await collect(new MessageCollector('offer'), all))?.payload).toBe(
+    expect(collect(new MessageCollector('offer'), all)?.payload).toBe(
       'B'.repeat(1250),
     );
   });
 
   it('leaves a stale sequence for the one now in view', async () => {
-    const stale = reads(await offer('C'.repeat(1250)));
-    const current = reads(await offer('D'.repeat(1251)));
-    const message = await collect(new MessageCollector('offer'), [
+    const stale = reads(offer('C'.repeat(1250)));
+    const current = reads(offer('D'.repeat(1251)));
+    const message = collect(new MessageCollector('offer'), [
       stale[0]!,
       ...current,
     ]);
@@ -76,24 +73,21 @@ describe('connection check: collecting codes', () => {
   });
 
   it('leaves a stale sequence that shares its parity', async () => {
-    const current = reads(await offer('D'.repeat(1250)));
+    const current = reads(offer('D'.repeat(1250)));
     // One parity in 256 is the same by chance, so give the stale code the current one.
     const stale = {
-      ...reads(await offer('C'.repeat(1250)))[0]!,
+      ...reads(offer('C'.repeat(1250)))[0]!,
       sequenceSize: current[0]!.sequenceSize,
       sequenceId: current[0]!.sequenceId,
     };
-    const message = await collect(new MessageCollector('offer'), [
-      stale,
-      ...current,
-    ]);
+    const message = collect(new MessageCollector('offer'), [stale, ...current]);
     expect(message?.payload).toBe('D'.repeat(1250));
   });
 
   it('accepts only the answer to its own offer', async () => {
     const answer = async (replyTo: string): Promise<CodeRead[]> =>
       reads(
-        await createPairingCodes('E'.repeat(900), {
+        createPairingCodes('E'.repeat(900), {
           kind: 'answer',
           senderPeerId: 'read',
           targetPeerId: 'show',
@@ -101,22 +95,13 @@ describe('connection check: collecting codes', () => {
         }),
       );
     expect(
-      await collect(
-        new MessageCollector('answer', 'mine'),
-        await answer('other'),
-      ),
+      collect(new MessageCollector('answer', 'mine'), await answer('other')),
     ).toBeUndefined();
     expect(
-      await collect(
-        new MessageCollector('answer', 'mine'),
-        await answer('mine'),
-      ),
+      collect(new MessageCollector('answer', 'mine'), await answer('mine')),
     ).toBeDefined();
     expect(
-      await collect(
-        new MessageCollector('answer', 'mine'),
-        reads(await offer('F')),
-      ),
+      collect(new MessageCollector('answer', 'mine'), reads(offer('F'))),
     ).toBeUndefined();
   });
 });
@@ -304,7 +289,7 @@ describe('changing the camera', () => {
 
 describe('progress of reading', () => {
   it('tells which codes are still missing, not only how many', async () => {
-    const codes = await createPairingCodes('x'.repeat(900), {
+    const codes = createPairingCodes('x'.repeat(900), {
       kind: 'offer',
       senderPeerId: 'a',
       targetPeerId: 'b',

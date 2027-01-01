@@ -101,6 +101,7 @@ const TEMPORARY = 'lmsTempVars2';
 const WINDOW = 'cubesterWindowControls';
 const RUNTIME = 'runtimeoptions';
 const TEXT = 'strings';
+const NAVIGATOR = 'navigatorinfo';
 /** What the ZXing blocks write for the control characters from 0 on, in < and >, and for 127. */
 const CONTROLS =
   'NUL SOH STX ETX EOT ENQ ACK BEL BS HT LF VT FF CR SO SI DLE DC1 DC2 DC3 DC4 NAK SYN ETB CAN EM SUB ESC FS GS RS US DEL';
@@ -206,7 +207,8 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   QRを動かした: 0,
   ずれX: 0,
   ずれY: 0,
-  // The game.
+  // The game. -1 is a table upside down.
+  上下: 1,
   和音の合図: 0,
   カード: '',
   相手: '',
@@ -252,6 +254,7 @@ const MESSAGES = [
   '台を出す',
   '数える',
   'カードが変わった',
+  '台を回す',
   '見張る',
   '枠を光らせる',
 ];
@@ -263,6 +266,13 @@ const openScreen = (name: Input): Block[] => [
 const showCard = (name: string): Block[] => [
   set('カード', name),
   send('カードが変わった'),
+];
+const pointing = (direction: Input): Block =>
+  block('motion_pointindirection', { DIRECTION: direction });
+/** To a place on the table, which may be upside down. */
+const onTable = (toX: Input, toY: Input): Block[] => [
+  go(x`${toX} * 上下`, x`${toY} * 上下`),
+  pointing(x`90 * 上下`),
 ];
 const timer = block('sensing_timer');
 const cameraRuns = condition(`${CAMERA}_isCameraRunning`, theCamera);
@@ -506,6 +516,8 @@ function stageScripts(): Script[] {
         set('QRの大きさ', CODE_SIZE.most),
         set('QRの大きさを変えた', 0),
         set('QRを動かした', 0),
+        set('上下', 1),
+        given(x`${block(`${NAVIGATOR}_getOS`)} = 'iOS'`, set('上下', -1)),
         set('言語', 'en'),
         given(
           x`${contains(block('translate_getViewerLanguage'), 'ja')} or ${contains(block('translate_getViewerLanguage'), '日本')}`,
@@ -574,7 +586,21 @@ function stageScripts(): Script[] {
             [...answer, read.call(), send('QRを見せる'), waitForOther.call(60)],
           ),
         ),
-        given(isScreen('台'), backdrop(x`'台' & 役`), send('台を出す')),
+        given(isScreen('台'), send('台を回す'), send('台を出す')),
+      ],
+    },
+    {
+      note: '台を、上下が1なら真ん中の線を上に、-1なら下にして見せます。iPhoneでは-1で始めます。上の辺どうしを近づけると、連絡先を交換する機能（NameDrop）が動くためです。',
+      blocks: [
+        when('台を回す'),
+        given(
+          isScreen('台'),
+          either(
+            x`上下 = 1`,
+            [backdrop(x`'台' & 役`)],
+            [backdrop(x`'台' & 役 & '逆'`)],
+          ),
+        ),
       ],
     },
     { blocks: tidy.script, note: '接続とカメラを、始める前の状態に戻します。' },
@@ -948,7 +974,13 @@ const codeScripts: Script[] = [
   ...codePlace.scripts,
 ];
 
+/** What stays in its place on the table while the table is turned. */
+const whenTurned = (toX: number, toY: number): Script => ({
+  blocks: [when('台を回す'), given(isScreen('台'), ...onTable(toX, toY))],
+});
+
 const buttonScripts: Script[] = [
+  whenTurned(0, -58),
   alongTexts(x`文字のX`, x`文字のY - 242`),
   {
     note: '画面①②、向かい合わせの始め、失敗のあとでは、次に進むボタンです。',
@@ -956,6 +988,7 @@ const buttonScripts: Script[] = [
       when('画面が変わった'),
       hide,
       go(0, -242),
+      pointing(90),
       block('looks_setsizeto', { SIZE: 100 }),
       given(
         isScreen('1', '2', '向かい合わせ', '失敗'),
@@ -980,7 +1013,7 @@ const buttonScripts: Script[] = [
     note: '台の上では、カードのボタンです。',
     blocks: [
       when('カードが変わった'),
-      go(0, -58),
+      ...onTable(0, -58),
       block('looks_setsizeto', { SIZE: 88 }),
       either(x`カード = ''`, [hide], [costume(x`言語 & '-' & カード`), show]),
     ],
@@ -1017,10 +1050,14 @@ const backScripts: Script[] = [
   {
     blocks: [
       when('画面が変わった'),
-      either(isScreen('台'), [go(-150, -250)], [go(-150, 249)]),
+      either(isScreen('台'), onTable(-150, -250), [
+        go(-150, 249),
+        pointing(90),
+      ]),
       either(isScreen('1', '向かい合わせ'), [hide], [show]),
     ],
   },
+  whenTurned(-150, -250),
   alongTexts(x`文字のX - 150`, x`上のボタンのY`),
   {
     note: '1つ前の画面に戻ります。台では、相手にやめることを伝えてから戻ります。',
@@ -1037,6 +1074,18 @@ const backScripts: Script[] = [
         ]),
       ]),
     ],
+  },
+];
+
+const turnScripts: Script[] = [
+  {
+    note: '台の上下を逆にします。置く向きは端末ごとに選べ、相手の画面は変わりません。',
+    blocks: [whenClicked, set('上下', x`0 - 上下`), send('台を回す')],
+  },
+  whenTurned(150, -250),
+  { blocks: [when('台を出す'), show] },
+  {
+    blocks: [when('画面が変わった'), given(x`not (${isScreen('台')})`, hide)],
   },
 ];
 
@@ -1859,10 +1908,13 @@ function puckScripts(): Script[] {
     'マウスか指の位置をねらう',
     [],
     [
-      set('狙いX', x`${WIDTH / 2} + ${block('sensing_mousex')} / ${art.SCALE}`),
+      set(
+        '狙いX',
+        x`${WIDTH / 2} + ${block('sensing_mousex')} * 上下 / ${art.SCALE}`,
+      ),
       set(
         '狙いY',
-        x`${LENGTH / 2} - ${block('sensing_mousey')} / ${art.SCALE}`,
+        x`${LENGTH / 2} - ${block('sensing_mousey')} * 上下 / ${art.SCALE}`,
       ),
       ...(
         [
@@ -1902,7 +1954,7 @@ function puckScripts(): Script[] {
             set('送ってから', 0),
             tellPuck('at'),
           ),
-          go(
+          ...onTable(
             x`(パックX - ${WIDTH / 2}) * ${art.SCALE}`,
             x`(${LENGTH / 2} - パックY) * ${art.SCALE}`,
           ),
@@ -1965,7 +2017,7 @@ const malletScripts: Script[] = [
       costume(x`役`),
       show,
       follow(
-        go(
+        ...onTable(
           x`(マレットX - ${WIDTH / 2}) * ${art.SCALE}`,
           x`(${LENGTH / 2} - マレットY) * ${art.SCALE}`,
         ),
@@ -1980,7 +2032,7 @@ const arrowScripts: Script[] = [
     blocks: [
       when('台を出す'),
       follow(
-        go(x`(パックX - ${WIDTH / 2}) * ${art.SCALE}`, 250),
+        ...onTable(x`(パックX - ${WIDTH / 2}) * ${art.SCALE}`, 250),
         block('looks_setsizeto', { SIZE: x`100 + パックY / 2` }),
         either(
           x`回 > 0 and パックY < ${-PUCK} and カード = ''`,
@@ -1996,10 +2048,10 @@ const scoreScripts = (name: string, place: number, mine: boolean): Script[] => [
   {
     blocks: [
       when('台を出す'),
-      go(place, 225),
       block('looks_seteffectto', { VALUE: 45 }, { EFFECT: 'GHOST' }),
       show,
       follow(
+        ...onTable(place, 225),
         costume(x`${mine ? x`役` : x`3 - 役`} & '-' & ${{ variable: name }}`),
       ),
       hide,
@@ -2010,7 +2062,7 @@ const countScripts: Script[] = [
   {
     blocks: [
       when('数える'),
-      go(0, 0),
+      ...onTable(0, 0),
       ...['3', '2', '1'].flatMap((name) => [
         costume(name),
         show,
@@ -2025,13 +2077,15 @@ const countScripts: Script[] = [
       ),
     ],
   },
+  whenTurned(0, 0),
   { blocks: [when('画面が変わった'), hide] },
 ];
 const cardScripts: Script[] = [
+  whenTurned(0, 0),
   {
     blocks: [
       when('カードが変わった'),
-      go(0, 0),
+      ...onTable(0, 0),
       either(x`カード = ''`, [hide], [costume(x`言語 & '-' & カード`), show]),
     ],
   },
@@ -2111,7 +2165,7 @@ export function createProject({ first }: Variant): Built {
     size: 100,
     direction: 90,
     draggable: false,
-    rotationStyle: "don't rotate",
+    rotationStyle: 'all around',
   });
   const screens: readonly (readonly [
     string,
@@ -2172,6 +2226,8 @@ export function createProject({ first }: Variant): Built {
       picture('白', art.blank),
       picture('台1', art.table(1)),
       picture('台2', art.table(2)),
+      picture('台1逆', art.table(1, true)),
+      picture('台2逆', art.table(2, true)),
     ],
     sounds: [
       sound('read', [{ pitch: 659.26, seconds: 0.5 }]),
@@ -2309,6 +2365,7 @@ export function createProject({ first }: Variant): Built {
       }),
     ),
     sprite('戻る', backScripts, [picture('back', art.corner('←', 44))]),
+    sprite('上下を逆に', turnScripts, [picture('turn', art.turnTable)]),
     sprite(
       '役割を交代',
       swapScripts,
@@ -2383,6 +2440,7 @@ export function createProject({ first }: Variant): Built {
         WINDOW,
         RUNTIME,
         TEXT,
+        NAVIGATOR,
         WEBRTC,
         CAMERA,
         ZXING,

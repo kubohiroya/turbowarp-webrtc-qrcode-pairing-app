@@ -2,6 +2,7 @@
 import { createStructuredAppend } from '@kubohiroya/qrcode-structured-append';
 import { GOAL, LENGTH, MALLET, PUCK, WIDTH } from '../../src/hockey.ts';
 import { twoDevices, type Device } from '../../src/two-devices.ts';
+import { TURN_ARROWS } from '../../src/turned.ts';
 import { TWO_LAPTOPS_BOX, twoLaptops } from '../../src/two-laptops.ts';
 import { words, type Language } from './words.ts';
 
@@ -39,16 +40,17 @@ export const COLOURS = {
   2: ['#f43f5e', '#9f1239', '#fda4af'],
 } as const;
 
-export function table(player: Device): string {
+/** Half a table. Upside down, its centre line is at the lower edge of the stage. */
+export function table(player: Device, turned = false): string {
   const goal = ((WIDTH - GOAL) / 2) * SCALE;
   const { width, height } = STAGE;
   const round = (GOAL / 2 + 6) * SCALE;
   return full(
-    `<rect width="${width}" height="${height}" fill="#0f2747"/>
+    `<g${turned ? ` transform="rotate(180 ${width / 2} ${height / 2})"` : ''}><rect width="${width}" height="${height}" fill="#0f2747"/>
     <g fill="none" stroke="#38bdf8" stroke-width="3"><circle cx="${width / 2}" cy="0" r="${20 * SCALE}"/><path d="M${width / 2 - round} ${height}a${round} ${round} 0 0 1 ${2 * round} 0"/></g>
     <rect width="${width}" height="4" fill="#facc15"/>
     <path d="M0 0v${height}h${goal}v-8H3V0zM${width} 0v${height}h-${goal}v-8h${goal - 3}V0z" fill="#e2e8f0"/>
-    <rect x="${goal}" y="${LENGTH * SCALE - 8}" width="${width - 2 * goal}" height="8" fill="${COLOURS[player][0]}"/>`,
+    <rect x="${goal}" y="${LENGTH * SCALE - 8}" width="${width - 2 * goal}" height="8" fill="${COLOURS[player][0]}"/></g>`,
   );
 }
 
@@ -141,8 +143,8 @@ export function failed(language: Language): string {
   );
 }
 
-/** Two devices with their upper edges together, which makes one table. */
-const PLACING = `<g fill="#0f172a" stroke="#cbd5e1" stroke-width="2.5"><rect x="35" y="3" width="50" height="60" rx="6"/><rect x="35" y="67" width="50" height="60" rx="6"/></g><circle cx="60" cy="22" r="6" fill="#fb7185"/><circle cx="60" cy="108" r="6" fill="#38bdf8"/><path d="M58 98 48 65 66 36" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3"/><circle cx="66" cy="36" r="4" fill="#facc15"/>`;
+/** Two devices with the edges of their yellow lines together, which makes one table. */
+const PLACING = `<g fill="#0f172a" stroke="#cbd5e1" stroke-width="2.5"><rect x="35" y="3" width="50" height="60" rx="6"/><rect x="35" y="67" width="50" height="60" rx="6"/></g><path d="M38 61.5h44M38 68.5h44" stroke="#facc15" stroke-width="3"/><circle cx="60" cy="22" r="6" fill="#fb7185"/><circle cx="60" cy="108" r="6" fill="#38bdf8"/><path d="M58 98 48 65 66 36" fill="none" stroke="#facc15" stroke-width="2" stroke-dasharray="4 3"/><circle cx="66" cy="36" r="4" fill="#facc15"/>`;
 
 /** The card over the table, before and after a round. Its button is a sprite of its own. */
 export function card(title: string, lines: readonly string[] = []): string {
@@ -150,8 +152,8 @@ export function card(title: string, lines: readonly string[] = []): string {
   return full(
     `${EVERYWHERE}<rect x="24" y="${top}" width="312" height="${360 - top}" rx="16" fill="#0f172a" fill-opacity=".94" stroke="#475569"/>
     <g fill="#fff">${text(title, 180, top + 44, Math.min(26, 280 / widthOf(title)), middle)}
-    ${lines.map((line, index) => text(line, 180, 262 + index * 18, 13, middle)).join('')}</g>
-    ${lines.length ? `<g transform="translate(135 162) scale(.72 .62)">${PLACING}</g>` : ''}`,
+    ${lines.map((line, index) => text(line, 180, 250 + index * 17, 13, middle)).join('')}</g>
+    ${lines.length ? `<g transform="translate(137 162) scale(.72 .57)">${PLACING}</g>` : ''}`,
   );
 }
 
@@ -168,6 +170,12 @@ export const corner = (label: string, width: number): string =>
     34,
     `<rect x="1" y="1" width="${width - 2}" height="32" rx="6" fill="#f1f5f9" stroke="#475569"/>${text(label, width / 2, 23, label.length === 1 ? 20 : 14, `${middle} fill="#0f172a"`)}`,
   );
+
+export const turnTable = svg(
+  44,
+  34,
+  `<rect x="1" y="1" width="42" height="32" rx="6" fill="#f1f5f9" stroke="#475569"/><g transform="translate(10 5)" color="#0f172a">${TURN_ARROWS}</g>`,
+);
 
 const disc = (radius: number, rings: readonly (readonly [number, string])[]) =>
   svg(

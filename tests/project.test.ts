@@ -133,6 +133,53 @@ describe('air hockey made of blocks', () => {
     }
   });
 
+  // Two iPhones with their upper edges together offer to exchange contacts.
+  it('turns everything on the table, and the place of the finger, together', () => {
+    const targets = targetsOf('1');
+    const backdrops = targets[0]?.costumes.map(({ name }) => name);
+    for (const name of ['台1', '台2', '台1逆', '台2逆'])
+      expect(backdrops).toContain(name);
+    const uses = (blocks: Target['blocks'], entry?: Entry): boolean =>
+      Object.values(entry?.inputs ?? {}).some(
+        ([, value]) =>
+          (Array.isArray(value) && value[1] === '上下') ||
+          (typeof value === 'string' && uses(blocks, blocks[value])),
+      );
+    for (const name of [
+      'パック',
+      'マレット',
+      '矢印',
+      '得点（自分）',
+      '得点（相手）',
+      'カウント',
+      'カード',
+      'ボタン',
+      '戻る',
+      '上下を逆に',
+    ]) {
+      const blocks = targets.find((target) => target.name === name)?.blocks;
+      if (!blocks) throw new Error(`No ${name}`);
+      for (const opcode of ['motion_gotoxy', 'motion_pointindirection'])
+        expect(
+          Object.values(blocks).some(
+            (entry) => entry.opcode === opcode && uses(blocks, entry),
+          ),
+          `${name} ${opcode}`,
+        ).toBe(true);
+    }
+    const puck = targets.find(({ name }) => name === 'パック')?.blocks ?? {};
+    for (const aim of ['狙いX', '狙いY'])
+      expect(
+        Object.values(puck).some(
+          (entry) =>
+            entry.opcode === 'data_setvariableto' &&
+            entry.fields['VARIABLE']?.[0] === aim &&
+            uses(puck, entry),
+        ),
+        aim,
+      ).toBe(true);
+  });
+
   it('moves in step with the display', () => {
     const { targets } = createProject({ first: '1' }).project as {
       targets: { comments: Record<string, { text: string }> }[];

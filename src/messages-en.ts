@@ -139,7 +139,7 @@ export const en: Messages = {
   sceneDistance: 'Screens about 50 cm apart',
   hockey: 'Air hockey',
   placeDevices:
-    'Put the upper edges of the two devices together, and the two screens become one table. Laptops can stay opposite each other.',
+    'Put the edges with the yellow lines together, and the two screens become one table. If the line is at your end, turn the table with the arrows in the corner. Laptops can stay opposite each other.',
   noServer:
     'The puck goes straight from device to device, without a server. The first to score 5 wins.',
   startHockey: 'Start (on both devices)',
@@ -148,6 +148,7 @@ export const en: Messages = {
   playAgain: 'Play again',
   otherLeft: 'The other player has left',
   finishHockey: 'Finish',
+  turnTable: 'Turn the table upside down',
   leaveHockey: 'Leave the game and see the record of the connection',
   errNoIce: 'The devices could not reach each other (ICE failed).',
   errClosed: 'The connection was lost while it was being checked.',

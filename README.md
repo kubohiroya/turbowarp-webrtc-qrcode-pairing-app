@@ -13,7 +13,7 @@ Air hockey on two devices. They read each other's QR codes, connect directly, an
 1. Open the [top page](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/) on both devices and choose one of the two modes (ways to connect), then "Run as JS" (a web page) or "Run as SB3" (a TurboWarp Plus project). Both devices have to use the same version of the same mode.
    - **[Rear cameras](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/rear/)**: for phones and tablets in the hand. One device shows its QR codes and the other films them, and then they change roles.
    - **[Front cameras, face to face](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/face/)**: for laptops, or tablets on a stand. Put the screens opposite each other, and the rest is automatic.
-2. Once connected, put the upper edges of the two devices together and press Start on either of them.
+2. Once connected, put the edges with the yellow lines together and press Start on either of them. The button with the two arrows turns the table upside down. On an iPhone it begins upside down, as bringing the upper edges of two iPhones together offers to exchange contacts.
 3. Move your mallet with a finger or the mouse, and hit the puck into the other screen. The first to score 5 wins.
 4. Leave the game with "←" to see the record of the connection: how long it took, the delay, the speed, and more.
 
