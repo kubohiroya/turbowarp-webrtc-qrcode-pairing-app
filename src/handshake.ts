@@ -462,7 +462,11 @@ export class FaceHandshake {
       codes.symbols.some((_, index) => !this.isRead(index))
     )
       return this.coarsen(codes);
-    this.current = this.next(codes.symbols.length);
+    // While both show codes, neither can tell which it has read. Without news for long, every other turn does.
+    this.current =
+      this.stalled && this.current !== undefined && this.marks.includes(true)
+        ? undefined
+        : this.next(codes.symbols.length);
     if (this.current !== undefined) this.last = this.current;
     this.turnedAt = this.now();
     this.display();

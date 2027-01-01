@@ -190,6 +190,7 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   見せる番号: 0,
   見せた番号: 0,
   見せ直す: 0,
+  印の番: 0,
   分け直す: 0,
   替える時刻: 0,
   // How the codes stand on the stage.
@@ -819,24 +820,35 @@ const chooseCode = define(
   [],
   [
     set('見せる番号', 0),
-    given(
-      // An answer shows that the whole offer was read. Its first code tells that it is one.
-      x`呼ぶ = 0 and not (役 = 1 and ${pairing('pairingReceivedParts')} > 0 and not ${contains(missing, ',1,')})`,
-      set('見せ直す', 0),
-      given(x`${timer} - 印の時刻 > ${STALL_MS / 1000}`, set('見せ直す', 1)),
-      set('番号', x`見せた番号`),
-      repeat(
-        pairing('pairingQrPartCount'),
+    either(
+      // While both show codes, neither can tell which it has read. Without news for long, every other turn does.
+      x`見せ直す = 1 and 印の番 = 1 and ${pairing('pairingReceivedParts')} > 0`,
+      [set('印の番', 0)],
+      [
+        set('見せ直す', 0),
         given(
-          x`見せる番号 = 0`,
-          set('番号', x`番号 % ${pairing('pairingQrPartCount')} + 1`),
+          // An answer shows that the whole offer was read. Its first code tells that it is one.
+          x`呼ぶ = 0 and not (役 = 1 and ${pairing('pairingReceivedParts')} > 0 and not ${contains(missing, ',1,')})`,
           given(
-            x`見せ直す = 1 or not (${isReadThere(x`番号`)})`,
-            set('見せる番号', x`番号`),
-            set('見せた番号', x`番号`),
+            x`${timer} - 印の時刻 > ${STALL_MS / 1000}`,
+            set('見せ直す', 1),
+          ),
+          set('番号', x`見せた番号`),
+          repeat(
+            pairing('pairingQrPartCount'),
+            given(
+              x`見せる番号 = 0`,
+              set('番号', x`番号 % ${pairing('pairingQrPartCount')} + 1`),
+              given(
+                x`見せ直す = 1 or not (${isReadThere(x`番号`)})`,
+                set('見せる番号', x`番号`),
+                set('見せた番号', x`番号`),
+                set('印の番', 1),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     ),
   ],
   true,
@@ -918,6 +930,7 @@ const codeScripts: Script[] = [
       set('見せた番号', 0),
       set('印の時刻', timer),
       set('見せる番号', 0),
+      set('見せ直す', 0),
       set('分け直す', 0),
       given(isScreen('つなぐ'), useFineness('')),
       until(
@@ -945,7 +958,7 @@ const codeScripts: Script[] = [
             chooseCode.call(),
             either(
               x`見せる番号 = 0`,
-              [hide, wait(0.05)],
+              [hide, wait(x`0.05 + 見せ直す * ${TURN_MS / 1000 - 0.05}`)],
               [
                 pairing('showPairingQrPart', {
                   ...session,
@@ -973,7 +986,7 @@ const codeScripts: Script[] = [
   },
   {
     blocks: chooseCode.script,
-    note: '相手がまだ読んでいない番号を、順に選びます。3秒たっても新しく読んだと伝わらなければ、すべて見せ直します。',
+    note: '相手がまだ読んでいない番号を、順に選びます。3秒たっても新しく読んだと伝わらなければ、すべて見せ直します。その間は、どれを読んだかも1つおきに見せます。',
   },
   ...codePlace.scripts,
 ];

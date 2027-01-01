@@ -407,6 +407,26 @@ describe('two devices facing each other', () => {
     expect(shown).toHaveLength(count);
   });
 
+  it('tell which codes were read although both still show theirs', async () => {
+    const { time, a, b } = pair();
+    const index = ({ screen }: Device) => screen!.read.sequenceIndex;
+    while (time.now < 20_000 && !a.events.some((e) => e.startsWith('took')))
+      await run(a, b, time, 100);
+    // Of the answer only the third code is read, so B cannot know yet that it is the answer.
+    while (time.now < 30_000 && index(a) !== 2)
+      await run(a, b, time, 100, () => [true, false]);
+    await run(a, b, time, 100);
+    expect(b.events.at(-1)).toMatch(/^1\//u);
+    await run(a, b, time, 5000, () => [true, index(a) < 0]);
+    const shown = new Set<number>();
+    for (let step = 0; step < 30; step += 1) {
+      await run(a, b, time, 100, () => [true, index(a) < 0]);
+      shown.add(index(a));
+    }
+    expect(shown.size).toBeGreaterThan(2);
+    expect(shown).not.toContain(2);
+  });
+
   it('go through what is missing when the news of it does not get back', async () => {
     const { time, a, b } = pair();
     while ((b.screen?.read.sequenceSize ?? 0) < 2) await run(a, b, time, 100);
