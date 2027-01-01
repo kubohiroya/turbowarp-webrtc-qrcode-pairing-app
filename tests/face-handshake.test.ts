@@ -278,6 +278,68 @@ describe('two devices facing each other', () => {
     expect(b.handshake.phase).toBe('connecting');
   });
 
+  it.each([0, 1])(
+    'start together although device %i blinks at that moment',
+    async (index) => {
+      const { time, a, b } = pair();
+      const [late, first] = index ? [b, a] : [a, b];
+      const blink = (): [boolean, boolean] => [index === 1, index === 0];
+      await run(a, b, time, 800);
+      late.handshake.request();
+      expect(late.handshake.ready).toBe(true);
+      // The late one forgets that it was ready, and says so while the first one looks on.
+      await run(a, b, time, 2000, blink);
+      expect(first.handshake.phase).toBe('exchanging');
+      expect([late.handshake.phase, late.handshake.ready]).toEqual([
+        'aligning',
+        false,
+      ]);
+      await run(a, b, time, 300);
+      expect(late.handshake.phase).toBe('exchanging');
+      await run(a, b, time, 8000);
+      expect(b.handshake.phase).toBe('connecting');
+      expect([a.handshake.lost, b.handshake.lost, b.offers]).toEqual([
+        false,
+        false,
+        1,
+      ]);
+    },
+  );
+
+  it('do not call a device for ever that does not start', async () => {
+    const { time, a, b } = pair();
+    await run(a, b, time, 800);
+    b.handshake.request();
+    await run(a, b, time, 9000, () => [true, false]);
+    expect([a.handshake.phase, a.handshake.lost]).toEqual(['aligning', true]);
+  });
+
+  it('do not take each other for gone while their pictures are blurred most of the time', async () => {
+    let losses = 0;
+    for (let seed = 1; seed <= 8; seed += 1) {
+      const { time, a, b } = pair();
+      const sharp = (step: number, eye: number): boolean => {
+        const value =
+          Math.sin(
+            (Math.floor(step / 2.5) * 2 + eye) * 12.9898 + seed * 78.233,
+          ) * 43758.5453;
+        return value - Math.floor(value) > 0.6;
+      };
+      let step = 0;
+      let wasLost = [false, false];
+      for (; step < 600 && b.handshake.phase !== 'connecting'; step += 1) {
+        await run(a, b, time, 100, () => [sharp(step, 0), sharp(step, 1)]);
+        const isLost = [a.handshake.lost, b.handshake.lost];
+        losses += isLost.filter(
+          (lost, index) => lost && !wasLost[index],
+        ).length;
+        wasLost = isLost;
+      }
+      expect(b.handshake.phase, `seed ${seed}`).toBe('connecting');
+    }
+    expect(losses).toBe(0);
+  });
+
   it('go on with what was read after being out of sight for a while', async () => {
     const { time, a, b } = pair();
     while (!a.events.some((event) => event.startsWith('took')))

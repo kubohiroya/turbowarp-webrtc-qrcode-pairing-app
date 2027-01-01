@@ -14,6 +14,7 @@ import {
 } from './face-status.js';
 import type { Role } from './record.js';
 import {
+  CALL_MS,
   FINE_STALL_MS,
   FINENESS,
   GIVE_UP_MS,
@@ -86,6 +87,9 @@ export class FaceHandshake {
   private codes: PairingCodes | undefined;
   /** The codes of the message that was taken. They stay in view, and tell that the other device does. */
   private taken = '';
+  private startedAt = 0;
+  /** The other device wanted to start, and has not yet. It is told again, in place of the codes. */
+  private calling = false;
   /** Counts the starts. What was prepared for an earlier one comes too late. */
   private round = 0;
   /** The code in view. Undefined while the other device needs none, and is told how far this one is. */
@@ -240,7 +244,7 @@ export class FaceHandshake {
         this.finest = Math.max(this.finest, status.fineness ?? 0);
         this.theirFinest = Math.max(this.theirFinest, status.finest ?? 0);
       }
-      this.look(mine ? status.sight : SIGHT.none);
+      this.look(mine ? status.sight : SIGHT.none, !status.read?.length);
       if (mine) this.hearMarks(status.read ?? []);
     } else if (
       this.phase === 'exchanging' &&
@@ -287,14 +291,19 @@ export class FaceHandshake {
   }
 
   /** The other device is in sight, and tells how well it sees this one. */
-  private look(theirs: FaceStatus['sight']): void {
+  private look(theirs: FaceStatus['sight'], fresh = false): void {
     this.seenAt = this.now();
     if (this.phase !== 'aligning') {
       // One device alone cannot go on, so both ask their users to place them again.
-      if (theirs < SIGHT.ready) this.lose();
+      if (theirs < SIGHT.ready && !this.mayCall) this.lose();
+      else if (theirs !== SIGHT.ready) this.call(theirs < SIGHT.ready);
       return;
     }
-    if (theirs === SIGHT.ready || (this.ready && theirs === SIGHT.started)) {
+    // Without anything read yet, the other device has only just started, because this one wanted to.
+    if (
+      theirs === SIGHT.ready ||
+      (theirs === SIGHT.started && (this.ready || fresh))
+    ) {
       this.start();
       return;
     }
@@ -308,6 +317,25 @@ export class FaceHandshake {
     if (changed) this.options.onChange();
     // Only while looking: a glance is not made longer by the time it takes to notice that it is over.
     if (isSeen && this.now() - this.since >= START_MS) this.request();
+    this.display();
+  }
+
+  /** Just started, and nothing has passed between the two that the other device could have dropped. */
+  private get mayCall(): boolean {
+    return (
+      this.phase === 'exchanging' &&
+      this.now() - this.startedAt < CALL_MS &&
+      !this.marks.length &&
+      !this.told &&
+      !this.taken
+    );
+  }
+
+  private call(calling: boolean): void {
+    if (this.calling === calling) return;
+    this.calling = calling;
+    // Nobody could have told of a code in the meantime.
+    this.theirMarksAt = this.now();
     this.display();
   }
 
@@ -330,12 +358,13 @@ export class FaceHandshake {
     this.read = 0;
     this.current = undefined;
     this.marks = this.theirMarks = [];
-    this.answered = false;
+    this.answered = this.calling = false;
     this.forget();
   }
 
   private start(): void {
     this.sees = this.isSeen = this.ready = false;
+    this.startedAt = this.now();
     this.setPhase('exchanging');
     if (this.role === 'show') {
       const { round } = this;
@@ -424,7 +453,7 @@ export class FaceHandshake {
   /** On to the next code that the other device has not read. */
   private turn(): void {
     const { codes } = this;
-    if (!codes || this.phase !== 'exchanging') return;
+    if (!codes || this.calling || this.phase !== 'exchanging') return;
     if (
       this.now() - this.theirMarksAt > FINE_STALL_MS &&
       !this.answered &&
@@ -452,7 +481,7 @@ export class FaceHandshake {
     const symbols = this.codes?.symbols ?? [];
     const { current } = this;
     const symbol =
-      this.phase === 'exchanging' && current !== undefined
+      this.phase === 'exchanging' && !this.calling && current !== undefined
         ? symbols[current]
         : undefined;
     if (symbol && current !== undefined) {
