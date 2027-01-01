@@ -4,7 +4,6 @@
  * the same screens on the way to it. The QR codes and the connection are the work of the extensions.
  */
 import { createHash } from 'node:crypto';
-import { PHONE_BELOW, PHONE_WIDTH } from '../src/code-place.ts';
 import {
   BOUNCE,
   GLIDE,
@@ -55,26 +54,15 @@ import {
 } from './sb3/blocks.ts';
 import { connectedNotes } from '../src/notes.ts';
 import { ROUND_SECONDS } from '../src/shepard.ts';
-import { GONE_MS, START_MS } from '../src/sight.ts';
+import { GONE_MS } from '../src/sight.ts';
 import {
   CHIME,
   CHORD_PATIENCE_MS,
   FACE_ADDRESS,
-  FACING,
-  FILLING,
-  CALL_MS,
-  FINE_STALL_MS,
-  FINENESS,
   GAME,
-  GIVE_UP_MS,
-  KEEP_MS,
-  MARKS_EACH,
-  LOST_MS,
   PAGE_FACE_ADDRESS,
   PEERS,
-  PROBE_MS,
   READY,
-  STALL_MS,
   TURN_MS,
 } from '../src/protocol.ts';
 import { shepard, wav, type Tone } from './sb3/sounds.ts';
@@ -88,26 +76,21 @@ export interface Variant {
 export const READER_ADDRESS =
   'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/plus/a/';
 
-/** Seconds without the other code after which it is out of sight, and after which connecting is given up. */
+/** Seconds without the other code after which it is out of sight. */
 const GONE = GONE_MS / 1000;
-const LOST = LOST_MS / 1000;
-const GIVE_UP = GIVE_UP_MS / 1000;
+/** The same as in the extension, which Node.js cannot read from here. */
+export const PHONE_BELOW = 500;
+export const PHONE_WIDTH = 333;
+export const FACING_CODE_SIDE = 360;
 
 const PAIRING = 'kubohiroyawebrtcqrcodepairing';
 const WEBRTC = 'kubohiroyawebrtc';
 const CAMERA = 'kubohiroyacamerasource';
 const ZXING = 'kubohiroyazxing';
-const DISPLAY = 'kubohiroyaqrdisplay';
 const VIBRATION = 'pwldevvibration';
-const TEMPORARY = 'lmsTempVars2';
 const WINDOW = 'cubesterWindowControls';
 const RUNTIME = 'runtimeoptions';
-const TEXT = 'strings';
 const NAVIGATOR = 'navigatorinfo';
-/** What the ZXing blocks write for the control characters from 0 on, in < and >, and for 127. */
-const CONTROLS =
-  'NUL SOH STX ETX EOT ENQ ACK BEL BS HT LF VT FF CR SO SI DLE DC1 DC2 DC3 DC4 NAK SYN ETB CAN EM SUB ESC FS GS RS US DEL';
-
 /** Face to face, the stage takes the shape of the window: this high, and at most this wide. */
 const TALL = 720;
 const WIDEST = 1600;
@@ -155,45 +138,12 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   カメラを替えた: 0,
   読み終わった: 0,
   期限: 0,
-  // Two devices face to face. A number tells them apart.
-  自分の番号: 0,
-  相手の番号: 0,
+  // Two devices face to face.
+  段階: '',
+  見えた回数: 0,
   見える: 0,
-  見られている: 0,
-  用意: 0,
   見えた時刻: 0,
-  両方の時刻: 0,
   次の合図: 0,
-  // When this device started, and whether the other one is called, as it has not.
-  始めた時刻: 0,
-  呼ぶ: 0,
-  見せている: '',
-  読めた番号: 0,
-  読めた宛先: 0,
-  読めた状態: 0,
-  読めた印: '',
-  // Which codes were read, seven to a character: by this device, and by the other one. Then the same with a 1 or a 0 for each.
-  読んだ印: '',
-  相手が読んだ印: '',
-  相手が読んだ番号: '',
-  // How fine the codes may be, as an index of FINENESS: of the code read just now, of the other
-  // device's codes that this one could read, and of the own codes that the other one could read.
-  読めた段階: 0,
-  相手の細かさ: 0,
-  通じた細かさ: 0,
-  返された細かさ: 0,
-  拍: 0,
-  値: 0,
-  名前: '',
-  名前の番号: 0,
-  長さ: 0,
-  印の時刻: 0,
-  見せる番号: 0,
-  見せた番号: 0,
-  見せ直す: 0,
-  印の番: 0,
-  分け直す: 0,
-  替える時刻: 0,
   // How the codes stand on the stage.
   ステージの幅: art.STAGE.width,
   ステージの高さ: art.STAGE.height,
@@ -298,10 +248,7 @@ const isScreen = (...names: string[]): Input =>
     .map((name) => x`画面 = ${name}`)
     .reduce((one, other) => x`${one} or ${other}`);
 
-const facingScreens = isScreen('合わせる', 'つなぐ');
-/** `=` does not tell capitals from small letters. */
-const identical = (one: Input, other: Input): Input =>
-  condition(`${TEXT}_identical`, { OPERAND1: one, OPERAND2: other });
+const facingScreens = isScreen('合わせる');
 /** Moves a sprite along with the texts while the stage has the shape of the window. */
 const alongTexts = (toX: Input, toY: Input): Script => ({
   blocks: [when('並べる'), given(facingScreens, go(toX, toY))],
@@ -314,6 +261,7 @@ function stageScripts(): Script[] {
     '片づける',
     [],
     [
+      pairing('cancelPairing', { SESSION: 'face' }),
       pairing('cancelPairing', { SESSION: 'show' }),
       pairing('cancelPairing', { SESSION: 'read' }),
       rtc('closePeer', { PEER: PEERS.show }),
@@ -449,26 +397,33 @@ function stageScripts(): Script[] {
     ],
   );
   const connected = condition(`${PAIRING}_isPairingConnected`, session);
-  const waitForOther = define(
-    'つながるのを待つ 最長 %s 秒',
-    ['秒'],
+  const isOver = x`${connected} or ${pairing('pairingPhase')} = 'failed' or ${pairing('pairingPhase')} = 'expired'`;
+  const arrive = define(
+    'つながったら台へ',
+    [],
     [
-      set('期限', x`${timer} + #秒`),
-      waitUntil(
-        x`${connected} or ${pairing('pairingPhase')} = 'failed' or ${pairing('pairingPhase')} = 'expired' or ${timer} > 期限`,
-      ),
       either(
         connected,
         [
           camera('hideCameraPreview'),
           camera('stopSharedCamera'),
           set('相手', pairing('pairingRemotePeer')),
+          either(x`相手 = ${PEERS.read}`, [set('役', 1)], [set('役', 2)]),
           set('和音の合図', 0),
           ...openScreen('台'),
           ...showCard('はじめ'),
         ],
         openScreen('失敗'),
       ),
+    ],
+  );
+  const waitForOther = define(
+    'つながるのを待つ 最長 %s 秒',
+    ['秒'],
+    [
+      set('期限', x`${timer} + #秒`),
+      waitUntil(x`${isOver} or ${timer} > 期限`),
+      arrive.call(),
     ],
   );
   const startSession = (name: string, role: number, start: Block): Block[] => [
@@ -510,15 +465,13 @@ function stageScripts(): Script[] {
     });
   return [
     {
-      note: '見る人のことばに合わせて、日本語か英語の絵を選びます。',
+      note: '見る人のことばに合わせて、日本語か英語の絵を選びます。「last QR text」は、QRコードを読む機能拡張を作品と一緒に読み込ませるために置いてあります。',
       blocks: [
         whenFlag,
         // While a camera is in use, Safari may play sounds although the device is set to silent.
         anyCamera('followSilentSwitch'),
-        set(
-          '自分の番号',
-          block('operator_random', { FROM: 100000, TO: 999999 }),
-        ),
+        // The pairing blocks read the codes through this extension, which is loaded only with a block of it in use.
+        set('読み取り', block(`${ZXING}_lastQrTextReporter`)),
         set('QRの大きさ', CODE_SIZE.most),
         set('QRの大きさを変えた', 0),
         set('QRを動かした', 0),
@@ -571,25 +524,25 @@ function stageScripts(): Script[] {
         ),
         given(
           isScreen('合わせる'),
-          set('相手の番号', 0),
+          set('段階', ''),
+          set('見えた回数', 0),
           set('見える', 0),
-          set('相手の細かさ', 0),
-          set('通じた細かさ', 0),
-          set('見られている', 0),
-          set('用意', 0),
           set('次の合図', 0),
+          set('読んだ枚数', 0),
           startCamera.call('front', '前面'),
-          given(cameraRuns, send('見張る')),
-        ),
-        given(
-          isScreen('つなぐ'),
-          set('見せる番号', 0),
-          set('相手が読んだ印', ''),
-          set('相手が読んだ番号', ''),
-          either(
-            x`自分の番号 > 相手の番号`,
-            [...offer, send('QRを見せる'), read.call(), waitForOther.call(30)],
-            [...answer, read.call(), send('QRを見せる'), waitForOther.call(60)],
+          given(
+            cameraRuns,
+            set('セッション', 'face'),
+            rtc('clearMessages'),
+            pairing('startFacingPairing', {
+              ...session,
+              URL: `${FACE_ADDRESS} ${PAGE_FACE_ADDRESS}`,
+              ...theCamera,
+            }),
+            send('読み取りを見守る'),
+            send('見張る'),
+            waitUntil(isOver),
+            arrive.call(),
           ),
         ),
         given(isScreen('台'), send('台を回す'), send('台を出す')),
@@ -630,7 +583,12 @@ function stageScripts(): Script[] {
           block('data_showvariable', {}, { VARIABLE: '読み取り' }),
         ),
         until(
-          x`not (${isScreen('3', 'A', 'つなぐ')})`,
+          x`not (${isScreen('3', 'A', '合わせる')})`,
+          // After a loss of sight, everything is read anew.
+          given(
+            x`${pairing('pairingReceivedParts')} < 読んだ枚数`,
+            set('読んだ枚数', pairing('pairingReceivedParts')),
+          ),
           given(
             x`${pairing('pairingReceivedParts')} > 読んだ枚数`,
             set('読んだ枚数', pairing('pairingReceivedParts')),
@@ -638,11 +596,7 @@ function stageScripts(): Script[] {
               '読み取り',
               x`読んだ枚数 & ' / ' & ${pairing('pairingRequiredParts')}`,
             ),
-            given(
-              isScreen('つなぐ'),
-              set('枠の色', 'green'),
-              send('枠を光らせる'),
-            ),
+            given(facingScreens, set('枠の色', 'green'), send('枠を光らせる')),
             either(
               x`読んだ枚数 = ${pairing('pairingRequiredParts')}`,
               [
@@ -679,9 +633,10 @@ function stageScripts(): Script[] {
         ),
       ],
     },
+    { blocks: waitForOther.script },
     {
-      blocks: waitForOther.script,
-      note: 'つながったら、カメラを止めて台を出します。',
+      blocks: arrive.script,
+      note: 'つながったら、カメラを止めて台を出します。つながらなければ、失敗の画面を出します。',
     },
   ];
 }
@@ -695,7 +650,7 @@ const guideScripts: Script[] = [
       when('画面が変わった'),
       go(0, 0),
       either(
-        isScreen('台', '合わせる', 'つなぐ'),
+        isScreen('台', '合わせる'),
         [hide],
         [costume(x`言語 & '-' & 画面`), show],
       ),
@@ -733,11 +688,11 @@ const measure = define(
   ],
   true,
 );
-/** Keeps the code off the buttons and the texts. Both sprites that show one have it, so that they stay together. */
-function placing(size: Input): {
+/** Keeps the code off the buttons and the texts. */
+const codePlace = ((): {
   call: () => Block;
   scripts: readonly Script[];
-} {
+} => {
   const half = x`QRの最大 * QRの大きさ / 200`;
   const place = define(
     'QRコードを置く',
@@ -755,7 +710,7 @@ function placing(size: Input): {
       given(x`QRのX > QRの右 - ${half}`, set('QRのX', x`QRの右 - ${half}`)),
       given(x`QRのY < QRの下 + ${half}`, set('QRのY', x`QRの下 + ${half}`)),
       given(x`QRのY > QRの上 - ${half}`, set('QRのY', x`QRの上 - ${half}`)),
-      block('looks_setsizeto', { SIZE: size }),
+      block('looks_setsizeto', { SIZE: x`QRの最大 / QRの幅 * QRの大きさ` }),
       go(x`QRのX`, x`QRのY`),
     ],
     true,
@@ -786,11 +741,7 @@ function placing(size: Input): {
       },
     ],
   };
-}
-const codePlace = placing(x`QRの最大 / QRの幅 * QRの大きさ`);
-const statusPlace = placing(
-  x`QRの最大 / ${block(`${DISPLAY}_qrCodeSize`)} * QRの大きさ`,
-);
+})();
 
 const sizeScripts = (side: number, y: number): Script[] => [
   alongTexts(x`文字のX + ${131 + side * 19}`, x`文字のY - 86`),
@@ -798,7 +749,7 @@ const sizeScripts = (side: number, y: number): Script[] => [
     blocks: [
       when('画面が変わった'),
       go(162, y),
-      either(isScreen('1', '2', 'B', '合わせる', 'つなぐ'), [show], [hide]),
+      either(isScreen('1', '2', 'B', '合わせる'), [show], [hide]),
     ],
   },
   {
@@ -811,94 +762,6 @@ const sizeScripts = (side: number, y: number): Script[] => [
     ],
   },
 ];
-
-const missing = x`',' & ${pairing('pairingMissingParts')} & ','`;
-const isReadThere = (number: Input): Input =>
-  x`${block('operator_length', { STRING: x`相手が読んだ番号` })} = floor((${pairing('pairingQrPartCount')} + ${MARKS_EACH - 1}) / ${MARKS_EACH}) * ${MARKS_EACH} and ${block('operator_letter_of', { LETTER: number, STRING: x`相手が読んだ番号` })} = 1`;
-/** Leaves 0 if the other device needs no code of this one. */
-const chooseCode = define(
-  '次に見せる番号を決める',
-  [],
-  [
-    set('見せる番号', 0),
-    either(
-      // While both show codes, neither can tell which it has read. Without news for long, every other turn does.
-      x`見せ直す = 1 and 印の番 = 1 and ${pairing('pairingReceivedParts')} > 0`,
-      [set('印の番', 0)],
-      [
-        set('見せ直す', 0),
-        given(
-          // An answer shows that the whole offer was read. Its first code tells that it is one.
-          x`呼ぶ = 0 and not (役 = 1 and ${pairing('pairingReceivedParts')} > 0 and not ${contains(missing, ',1,')})`,
-          given(
-            x`${timer} - 印の時刻 > ${STALL_MS / 1000}`,
-            set('見せ直す', 1),
-          ),
-          set('番号', x`見せた番号`),
-          repeat(
-            pairing('pairingQrPartCount'),
-            given(
-              x`見せる番号 = 0`,
-              set('番号', x`番号 % ${pairing('pairingQrPartCount')} + 1`),
-              given(
-                x`見せ直す = 1 or not (${isReadThere(x`番号`)})`,
-                set('見せる番号', x`番号`),
-                set('見せた番号', x`番号`),
-                set('印の番', 1),
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  ],
-  true,
-);
-const markRead = define(
-  '読んだ番号を印にまとめる',
-  [],
-  [
-    set('読んだ印', ''),
-    given(
-      x`${pairing('pairingReceivedParts')} > 0`,
-      set('番号', 0),
-      repeat(
-        x`floor((${pairing('pairingRequiredParts')} + ${MARKS_EACH - 1}) / ${MARKS_EACH})`,
-        set('語', 0),
-        repeat(
-          MARKS_EACH,
-          change('番号', 1),
-          set('語', x`語 * 2`),
-          given(
-            x`not (番号 > ${pairing('pairingRequiredParts')} or ${contains(missing, x`',' & 番号 & ','`)})`,
-            change('語', 1),
-          ),
-        ),
-        set(
-          '読んだ印',
-          x`読んだ印 & ${block(`${TEXT}_unicodefrom`, { NUM: x`語` })}`,
-        ),
-      ),
-    ),
-  ],
-  true,
-);
-
-/** The entry of `FINENESS` that the other device can read, for the block of the extension. */
-const ofFineness = (values: readonly (string | number)[]): Input =>
-  block(`${TEXT}_split`, {
-    ITEM: x`通じた細かさ + 1`,
-    STRING: values.join(' '),
-    SPLIT: ' ',
-  });
-/** `read` holds a 0 or 1 for each code. Only what was not read is split again; everything if it is empty. */
-const useFineness = (read: Input): Block =>
-  pairing('setPairingQrFineness', {
-    ...session,
-    VERSION: ofFineness(FINENESS.map(({ version }) => version)),
-    LEVEL: ofFineness(FINENESS.map(({ level }) => level)),
-    READ: read,
-  });
 
 const showCode: Block[] = [
   measure.call(),
@@ -923,71 +786,39 @@ const codeScripts: Script[] = [
     ],
   },
   {
-    note: '接続に使うQRコードは何枚かに分かれています。0.35秒ごとに次の1枚に替えます。向かい合わせでは、相手がまだ読んでいないものだけを見せ、読んだと伝わったらすぐ次に替えます。',
+    note: '接続に使うQRコードは何枚かに分かれています。0.35秒ごとに次の1枚に替えます。',
     blocks: [
       when('QRを見せる'),
       // The extension puts the costume back as soon as the exchange is over, in the size of the code.
       costume('empty'),
-      set('見せた番号', 0),
-      set('印の時刻', timer),
-      set('見せる番号', 0),
-      set('見せ直す', 0),
-      set('分け直す', 0),
-      given(isScreen('つなぐ'), useFineness('')),
       until(
         // Once connected, there is nothing left to show.
-        x`not (${isScreen('2', 'B', 'つなぐ')}) or ${pairing('pairingQrPartCount')} = 0`,
-        either(
-          isScreen('つなぐ'),
-          [
-            given(
-              x`分け直す = 1`,
-              set('分け直す', 0),
-              useFineness(''),
-              set('見せた番号', 0),
-            ),
-            given(
-              // This fineness is not read well enough. What was not read goes on in codes one step coarser.
-              x`見せる番号 > 0 and 通じた細かさ > 0 and ${timer} - 印の時刻 > ${FINE_STALL_MS / 1000}`,
-              change('通じた細かさ', -1),
-              // The 0 at the end says that nothing was read, if nothing was told.
-              useFineness(x`相手が読んだ番号 & 0`),
-              set('相手が読んだ番号', ''),
-              set('印の時刻', timer),
-              set('見せた番号', 0),
-            ),
-            chooseCode.call(),
-            either(
-              x`見せる番号 = 0`,
-              [hide, wait(x`0.05 + 見せ直す * ${TURN_MS / 1000 - 0.05}`)],
-              [
-                pairing('showPairingQrPart', {
-                  ...session,
-                  INDEX: x`見せる番号`,
-                }),
-                ...showCode,
-                set('替える時刻', x`${timer} + ${TURN_MS / 1000}`),
-                waitUntil(
-                  x`${timer} > 替える時刻 or 呼ぶ = 1 or 見せ直す = 0 and ${isReadThere(x`見せる番号`)}`,
-                ),
-              ],
-            ),
-          ],
-          [pairing('showNextPairingQrPart'), ...showCode, wait(TURN_MS / 1000)],
-        ),
+        x`not (${isScreen('2', 'B')}) or ${pairing('pairingQrPartCount')} = 0`,
+        pairing('showNextPairingQrPart'),
+        ...showCode,
+        wait(TURN_MS / 1000),
       ),
-      set('見せる番号', 0),
       hide,
       pairing('endPairingQrDisplay'),
     ],
   },
   {
-    blocks: measure.script,
-    note: 'QRコードの絵（SVG）の始めにある幅を読み、いつも同じ大きさで見せます。',
+    note: '向かい合わせでは、その時に相手が必要とするQRコードを、機能拡張が選んで見せ続けます。',
+    blocks: [
+      when('見張る'),
+      costume('empty'),
+      set('QRの幅', FACING_CODE_SIDE),
+      pairing('showFacingQr'),
+      codePlace.call(),
+      show,
+      waitUntil(x`not (${facingScreens})`),
+      hide,
+      pairing('endFacingPairing'),
+    ],
   },
   {
-    blocks: chooseCode.script,
-    note: '相手がまだ読んでいない番号を、順に選びます。3秒たっても新しく読んだと伝わらなければ、すべて見せ直します。その間は、どれを読んだかも1つおきに見せます。',
+    blocks: measure.script,
+    note: 'QRコードの絵（SVG）の始めにある幅を読み、いつも同じ大きさで見せます。',
   },
   ...codePlace.scripts,
 ];
@@ -1021,10 +852,10 @@ const buttonScripts: Script[] = [
       when('見張る'),
       costume(x`言語 & '-合わせる'`),
       until(
-        x`not (${isScreen('合わせる')})`,
-        either(x`見られている = 1 and 用意 = 0`, [show], [hide]),
+        x`not (${facingScreens})`,
+        either(x`段階 = 'facing'`, [show], [hide]),
       ),
-      given(isScreen('つなぐ'), hide),
+      given(isScreen('台'), hide),
     ],
   },
   {
@@ -1052,7 +883,7 @@ const buttonScripts: Script[] = [
               either(isScreen('向かい合わせ'), openScreen('合わせる'), [
                 either(
                   isScreen('合わせる'),
-                  [set('用意', 1)],
+                  [pairing('startFacingExchange')],
                   openScreen(x`最初の画面`),
                 ),
               ]),
@@ -1159,447 +990,53 @@ const cameraScripts: Script[] = [
 
 // ---------------------------------------------------------------- Two devices face to face
 
-/**
- * Both devices show a code and read at the same time. Until they start, the code says
- * `TWAH`, the own number, the number of the device in sight, and how far this one is:
- * 1 sees the other, 2 wants to start, 3 has started. Without anyone in sight it is the address.
- */
-const isPaired = condition(`${PAIRING}_isPairingConnected`, session);
-/** Everything was read. The connection needs no more codes, so losing sight of the other device does not matter. */
-const isWhole = x`${isPaired} or ${pairing('pairingPhase')} = 'answer-received' or ${pairing('pairingPhase')} = 'connecting'`;
-
-const filledUp = (index: 1 | 2): Input =>
-  x`語 & ${block(`${TEXT}_letters_of`, { LETTER1: 1, LETTER2: FINENESS[index].length - FACING.length - 14, STRING: FILLING.repeat(FINENESS[index].length) })}`;
-
-const statusScripts: Script[] = [
+/** The extension does the work. This tells the user how far it is. */
+const watchScripts: Script[] = [
   {
-    note: '相手を探す間は、この作品のアドレスと自分の番号をQRコードにして見せます。相手が見えたら、相手の番号と、どこまで進んだか（1:見えた 2:始めたい 3:始めた）を見せます。始めるまでは、1つおきに細かいQRコードにして、相手のカメラがどこまで読めるかを確かめます。',
+    note: 'どこまで進んだかを、機能拡張に聞いて説明の絵を替えます。相手のQRコードが見えている間は、0.5秒ごとに短く1回振動し、画面の枠が灰色に光ります。見えなくなったら、2回続けて振動して、あとは黙ります。',
     blocks: [
-      when('画面が変わった'),
-      block(`${DISPLAY}_hideQrCode`),
-      hide,
-      set('見せている', ''),
+      when('見張る'),
+      go(x`文字のX`, x`文字のY`),
       until(
         x`not (${facingScreens})`,
-        either(
-          x`${isScreen('つなぐ')} and 見せる番号 > 0`,
-          [hide],
-          [
+        set('段階', pairing('facingState')),
+        given(
+          x`${pairing('facingSeenCount')} > 見えた回数`,
+          set('見えた回数', pairing('facingSeenCount')),
+          set('見える', 1),
+          set('見えた時刻', timer),
+          given(
+            x`not (${timer} < 次の合図)`,
             either(
-              isScreen('つなぐ'),
-              [
-                markRead.call(),
-                set(
-                  '語',
-                  x`${FACING} & 自分の番号 & 相手の番号 & 3 & 読んだ印`,
-                ),
-              ],
-              [
-                either(
-                  x`見える = 1`,
-                  [
-                    set(
-                      '語',
-                      x`${FACING} & 自分の番号 & 相手の番号 & (用意 + 1) & 相手の細かさ`,
-                    ),
-                    // Every other code is a finer one, to find out what the other device can read.
-                    set('拍', x`floor(${timer} * ${1000 / PROBE_MS}) % 4`),
-                    given(
-                      x`拍 % 2 = 1 and 通じた細かさ < ${FINENESS.length - 1}`,
-                      either(
-                        x`拍 = 1 or 通じた細かさ = 1`,
-                        [set('語', filledUp(2))],
-                        [set('語', filledUp(1))],
-                      ),
-                    ),
-                  ],
-                  [set('語', x`${FACE_ADDRESS + '#'} & 自分の番号`)],
-                ),
-              ],
+              x`${timer} - 次の合図 < 0.25`,
+              [change('次の合図', 0.5)],
+              [set('次の合図', x`${timer} + 0.5`)],
             ),
-            given(
-              x`not ${identical(x`語`, x`見せている`)}`,
-              set('見せている', x`語`),
-              block(`${DISPLAY}_showQrCodeWithin`, {
-                TEXT: x`見せている`,
-                LEVEL: menu(
-                  `${DISPLAY}_menu_errorCorrectionLevels`,
-                  'errorCorrectionLevels',
-                  'M',
-                ),
-                SIZE: art.CODE,
-              }),
-            ),
-            statusPlace.call(),
-            show,
-          ],
+            block(`${VIBRATION}_start`, { SECONDS: 0.035 }),
+            set('枠の色', 'gray'),
+            send('枠を光らせる'),
+          ),
         ),
+        given(
+          x`見える = 1 and ${timer} - 見えた時刻 > ${GONE} and not (段階 = 'connected')`,
+          set('見える', 0),
+          set('次の合図', 0),
+          buzz('0.07, 0.11, 0.07'),
+        ),
+        either(
+          x`段階 = 'exchanging' and 見える = 0`,
+          [costume(x`言語 & '-lost'`)],
+          [costume(x`言語 & '-' & 段階`)],
+        ),
+        show,
       ),
-      block(`${DISPLAY}_hideQrCode`),
       hide,
     ],
   },
-  ...statusPlace.scripts,
   {
-    blocks: markRead.script,
-    note: '受け取った番号を1、まだの番号を0として、7つずつASCIIの1文字にまとめます。相手は、0の番号だけを見せます。',
+    blocks: [when('画面が変わった'), given(x`not (${facingScreens})`, hide)],
   },
 ];
-
-function watchScripts(): Script[] {
-  const six = define(
-    '番号を読む %s 文字目から6文字 文 %s',
-    ['始め', '文'],
-    [
-      set('語', ''),
-      set('番号', x`#始め`),
-      repeat(
-        6,
-        set(
-          '語',
-          x`語 & ${block('operator_letter_of', { LETTER: x`番号`, STRING: x`#文` })}`,
-        ),
-        change('番号', 1),
-      ),
-    ],
-    true,
-  );
-  const seen = define(
-    '相手が見えた',
-    [],
-    [
-      set('見える', 1),
-      set('見えた時刻', timer),
-      given(
-        x`not (${timer} < 次の合図)`,
-        either(
-          x`${timer} - 次の合図 < 0.25`,
-          [change('次の合図', 0.5)],
-          [set('次の合図', x`${timer} + 0.5`)],
-        ),
-        block(`${VIBRATION}_start`, { SECONDS: 0.035 }),
-        set('枠の色', 'gray'),
-        send('枠を光らせる'),
-      ),
-    ],
-    true,
-  );
-  const understand = define(
-    '読めた文を調べる %s',
-    ['文'],
-    [
-      // 4 is one of the codes that carry the connection.
-      set('読めた番号', 0),
-      set('読めた宛先', 0),
-      set('読めた状態', 4),
-      set('読めた印', ''),
-      set('読めた段階', 0),
-      set('返された細かさ', 0),
-      either(
-        x`${contains(x`#文`, FACE_ADDRESS + '#')} or ${contains(x`#文`, PAGE_FACE_ADDRESS + '#')}`,
-        [
-          // The page shows its own address, which is shorter.
-          either(
-            contains(x`#文`, FACE_ADDRESS + '#'),
-            [six.call(FACE_ADDRESS.length + 2, x`#文`)],
-            [six.call(PAGE_FACE_ADDRESS.length + 2, x`#文`)],
-          ),
-          set('読めた番号', x`語`),
-          set('読めた状態', 0),
-        ],
-        [
-          given(
-            contains(x`#文`, FACING),
-            six.call(FACING.length + 1, x`#文`),
-            set('読めた番号', x`語`),
-            six.call(FACING.length + 7, x`#文`),
-            set('読めた宛先', x`語`),
-            set(
-              '読めた状態',
-              block('operator_letter_of', {
-                LETTER: FACING.length + 13,
-                STRING: x`#文`,
-              }),
-            ),
-            either(
-              x`読めた状態 = 3`,
-              [
-                set(
-                  '読めた印',
-                  block(`${TEXT}_letters_of`, {
-                    LETTER1: FACING.length + 14,
-                    LETTER2: block('operator_length', { STRING: x`#文` }),
-                    STRING: x`#文`,
-                  }),
-                ),
-              ],
-              [
-                set(
-                  '返された細かさ',
-                  block('operator_letter_of', {
-                    LETTER: FACING.length + 14,
-                    STRING: x`#文`,
-                  }),
-                ),
-                ...FINENESS.map(({ length }, index) =>
-                  given(
-                    x`not (${block('operator_length', { STRING: x`#文` })} < ${length})`,
-                    set('読めた段階', index),
-                  ),
-                ).slice(1),
-              ],
-            ),
-          ),
-        ],
-      ),
-    ],
-    true,
-  );
-  const lengthOf = (text: Input): Input =>
-    block('operator_length', { STRING: text });
-  const spread = define(
-    '相手の印を番号ごとに分ける',
-    [],
-    [
-      set('相手が読んだ番号', ''),
-      set('番号', 1),
-      until(
-        x`番号 > ${lengthOf(x`相手が読んだ印`)}`,
-        set(
-          '語',
-          block('operator_letter_of', {
-            LETTER: x`番号`,
-            STRING: x`相手が読んだ印`,
-          }),
-        ),
-        set('値', block(`${TEXT}_unicodeof`, { STRING: x`語` })),
-        set('長さ', 1),
-        given(
-          x`語 = '<'`,
-          set('名前の番号', 1),
-          repeat(
-            CONTROLS.split(' ').length,
-            set(
-              '名前',
-              x`'<' & ${block(`${TEXT}_split`, { ITEM: x`名前の番号`, STRING: CONTROLS, SPLIT: ' ' })} & '>'`,
-            ),
-            given(
-              x`${block(`${TEXT}_letters_of`, { LETTER1: x`番号`, LETTER2: x`番号 + ${lengthOf(x`名前`)} - 1`, STRING: x`相手が読んだ印` })} = 名前`,
-              set('値', x`名前の番号 - 1`),
-              set('長さ', lengthOf(x`名前`)),
-            ),
-            change('名前の番号', 1),
-          ),
-          given(x`値 = 32`, set('値', 127)),
-        ),
-        set('名前の番号', 64),
-        repeat(
-          MARKS_EACH,
-          set(
-            '相手が読んだ番号',
-            x`相手が読んだ番号 & (floor(値 / 名前の番号) % 2)`,
-          ),
-          set('名前の番号', x`名前の番号 / 2`),
-        ),
-        change('番号', x`長さ`),
-      ),
-    ],
-    true,
-  );
-  const begin = [
-    set('始めた時刻', timer),
-    set('呼ぶ', 0),
-    ...openScreen('つなぐ'),
-  ];
-  const answerTo = define(
-    '相手のようすに合わせる',
-    [],
-    [
-      either(
-        isScreen('合わせる'),
-        [
-          either(
-            x`読めた状態 = 4`,
-            [given(x`用意 = 1`, ...begin)],
-            [
-              given(
-                // A short blur changes nothing about how fine the codes of the same device may be.
-                x`not (読めた番号 = 相手の番号) or ${timer} - 見えた時刻 > ${KEEP_MS / 1000}`,
-                set('相手の細かさ', 0),
-                set('通じた細かさ', 0),
-              ),
-              seen.call(),
-              set('相手の番号', x`読めた番号`),
-              either(
-                x`読めた宛先 = 自分の番号`,
-                [
-                  given(
-                    x`読めた段階 > 相手の細かさ`,
-                    set('相手の細かさ', x`読めた段階`),
-                  ),
-                  given(
-                    x`返された細かさ > 通じた細かさ`,
-                    set('通じた細かさ', x`返された細かさ`),
-                  ),
-                  given(
-                    x`見られている = 0`,
-                    set('見られている', 1),
-                    set('両方の時刻', timer),
-                  ),
-                  given(
-                    x`${timer} - 両方の時刻 > ${START_MS / 1000}`,
-                    set('用意', 1),
-                  ),
-                  given(
-                    // Without anything read yet, the other device has only just started, because this one wanted to.
-                    x`読めた状態 = 2 or 読めた状態 = 3 and (用意 = 1 or 読めた印 = '')`,
-                    ...begin,
-                  ),
-                ],
-                [set('見られている', 0), set('用意', 0)],
-              ),
-            ],
-          ),
-        ],
-        [
-          either(
-            x`読めた状態 = 4 or 読めた番号 = 相手の番号`,
-            [
-              seen.call(),
-              either(
-                x`読めた状態 < 2`,
-                [
-                  either(
-                    x`${timer} - 始めた時刻 < ${CALL_MS / 1000} and ${pairing('pairingReceivedParts')} = 0 and 相手が読んだ印 = ''`,
-                    // It wanted to start as well, but has not yet.
-                    [set('呼ぶ', 1), set('印の時刻', timer)],
-                    // It has gone back to looking for this one.
-                    openScreen('合わせる'),
-                  ),
-                ],
-                [
-                  given(
-                    x`呼ぶ = 1 and 読めた状態 > 2`,
-                    set('呼ぶ', 0),
-                    set('印の時刻', timer),
-                  ),
-                ],
-              ),
-              given(
-                x`読めた状態 = 3 and 読めた宛先 = 自分の番号 and not ${identical(x`読めた印`, x`相手が読んだ印`)}`,
-                set('相手が読んだ印', x`読めた印`),
-                spread.call(),
-                set('印の時刻', timer),
-                // It has dropped what it had read, so the rest of the message alone is no use to it.
-                given(x`読めた印 = ''`, set('分け直す', 1)),
-              ),
-            ],
-            [
-              given(
-                // It may have begun anew, under another number.
-                x`読めた状態 = 0 and ${timer} - 見えた時刻 > ${LOST} and not ${isWhole}`,
-                ...openScreen('合わせる'),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ],
-    true,
-  );
-  return [
-    {
-      note: '相手のQRコードを読み続けます。読めている間は、0.5秒ごとに短く1回振動し、画面の枠が灰色に光ります。接続に必要なQRコードを新しく受け取ったときは、緑に光ります。',
-      blocks: [
-        when('見張る'),
-        until(
-          x`not (${facingScreens})`,
-          either(
-            cameraRuns,
-            [
-              block(`${ZXING}_waitForQrTextSetRuntimeVar`, {
-                ...theCamera,
-                RUNTIME_VAR: '読めたQRコード',
-              }),
-              understand.call(
-                block(`${TEMPORARY}_getRuntimeVariable`, {
-                  VAR: '読めたQRコード',
-                }),
-              ),
-              // In a mirror, this device sees itself.
-              given(
-                x`${facingScreens} and not (読めた番号 = 自分の番号)`,
-                answerTo.call(),
-              ),
-            ],
-            [wait(0.1)],
-          ),
-        ),
-      ],
-    },
-    {
-      note: '相手のQRコードが見えなくなったら、2回続けて振動して、あとは黙ります。',
-      blocks: [
-        when('見張る'),
-        go(x`文字のX`, x`文字のY`),
-        until(
-          x`not (${facingScreens})`,
-          given(
-            x`見える = 1 and ${timer} - 見えた時刻 > ${GONE} and not ${isPaired}`,
-            set('見える', 0),
-            set('見られている', 0),
-            set('用意', 0),
-            set('次の合図', 0),
-            buzz('0.07, 0.11, 0.07'),
-          ),
-          given(
-            x`${isScreen('つなぐ')} and 見える = 0 and ${timer} - 見えた時刻 > ${GIVE_UP} and not ${isWhole}`,
-            ...openScreen('合わせる'),
-          ),
-          either(
-            isScreen('つなぐ'),
-            [
-              either(
-                x`見える = 1 or ${isWhole}`,
-                [costume(x`言語 & '-つなぐ'`)],
-                [costume(x`言語 & '-見える0'`)],
-              ),
-            ],
-            [
-              either(
-                x`見られている = 0`,
-                [costume(x`言語 & '-見える' & 見える`)],
-                [
-                  either(
-                    x`用意 = 1`,
-                    [costume(x`言語 & '-用意'`)],
-                    [costume(x`言語 & '-互い'`)],
-                  ),
-                ],
-              ),
-            ],
-          ),
-          show,
-        ),
-        hide,
-      ],
-    },
-    {
-      blocks: [when('画面が変わった'), given(x`not (${facingScreens})`, hide)],
-    },
-    {
-      blocks: answerTo.script,
-      note: '互いに1秒読めていたら、つなぎ始めます。読めた瞬間にだけ調べるので、ちらっと見えただけでは始まりません。始めた直後に相手がまだ始めていなければ、6秒までは「3:始めた」を見せて呼びます。',
-    },
-    {
-      blocks: spread.script,
-      note: 'ASCIIの1文字を、7つの番号の1（読んだ）と0（まだ）に戻します。制御文字は、読み取りのブロックが <NUL> のような名前に替えているので、名前から元の値を調べます。',
-    },
-    { blocks: seen.script },
-    { blocks: understand.script },
-    { blocks: six.script },
-  ];
-}
 
 const toneScripts: Script[] = [
   {
@@ -2313,7 +1750,7 @@ export function createProject({ first }: Variant): Built {
     ),
     sprite(
       'ようす',
-      watchScripts(),
+      watchScripts,
       inBoth((language) => {
         const { page, faceAlign, faceTurn, faceBoth, faceReady, faceJoining } =
           words[language];
@@ -2324,15 +1761,19 @@ export function createProject({ first }: Variant): Built {
           title = page.align,
         ) => art.facing(language, sees, isSeen, help, title);
         return [
-          ['見える0', facing(false, false, faceAlign)],
-          ['見える1', facing(true, false, faceTurn)],
-          ['互い', facing(true, true, faceBoth)],
-          ['用意', facing(true, true, faceReady)],
-          ['つなぐ', facing(true, true, faceJoining, page.faceDone)],
+          // Named after what the extension tells.
+          ['searching', facing(false, false, faceAlign)],
+          ['lost', facing(false, false, faceAlign)],
+          ['seen', facing(true, false, faceTurn)],
+          ['facing', facing(true, true, faceBoth)],
+          ['ready', facing(true, true, faceReady)],
+          ...(['exchanging', 'connecting', 'connected'] as const).map(
+            (state) =>
+              [state, facing(true, true, faceJoining, page.faceDone)] as const,
+          ),
         ];
       }),
     ),
-    sprite('番号のQRコード', statusScripts, [picture('blank', art.puck)]),
     sprite('QRコード', codeScripts, [
       picture('address', art.address(READER_ADDRESS)),
       picture('empty', art.empty),
@@ -2477,16 +1918,13 @@ export function createProject({ first }: Variant): Built {
       ],
       extensions: [
         'translate',
-        TEMPORARY,
         VIBRATION,
         WINDOW,
         RUNTIME,
-        TEXT,
         NAVIGATOR,
         WEBRTC,
         CAMERA,
         ZXING,
-        DISPLAY,
         PAIRING,
       ],
       meta: {

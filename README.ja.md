@@ -49,7 +49,7 @@ pnpm dev
 
 - `index.html`：2つのモードを並べたトップページ。`rear/`、`face/`：ウェブページ版の2つのつなぎ方。`plus/a/`、`plus/face/`：TurboWarp Plus版の作品が表示するQRコードの飛び先で、作品を開くだけのもの。配布済みの作品にも入っているので、アドレスを変えません。
 - `src/hockey.ts`：エアホッケーの計算。`src/hockey-view.ts`：描画・操作・音。`src/together.ts`：接続とのつなぎ。
-- `src/peer.ts`、`src/handshake.ts`、`src/collect.ts`など：接続とQRコードの読み取り。
+- `src/peer.ts`、`src/scanner.ts`、`src/face.ts`など：接続とQRコードの読み取り。向かい合わせの手順は、拡張[turbowarp-webrtc-qrcode-pairing](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing)の`src/facing/`を、ページ版と作品の両方で使います。
 - `src/messages-ja.ts`、`src/messages-en.ts`：日本語と英語の文言。ブラウザーの言語で切り替わります。
 - `dist`：ビルド結果。`main`への反映で、GitHub Pagesに公開します。
 
@@ -62,7 +62,8 @@ pnpm dev
 - `air-hockey.sb3`と`air-hockey-reader.sb3`は背面カメラ、`air-hockey-face.sb3`は前面カメラの向かい合わせで始まります。違いは変数「最初の画面」だけです。
 - `scripts/project.ts`がブロックの正本です。`scripts/sb3/`に、ブロックの書き方、絵、音、文言があります。`pnpm build:sb3`が`public/downloads/`に作品を作ります（どちらの生成物もGitには入れません）。
 - 大きさや速さなどの数値は`src/hockey.ts`と共用します。動きの計算はブロックで書き直しているので、変えるときは両方を直します。
-- TurboWarp Plusの機能拡張は、公開版を変えずに作品へ埋め込みます。TurboWarp公式ギャラリーの「振動」「一時変数」「Window Controls」「Runtime Options」「Text」は、開くときに`extensions.turbowarp.org`から読み込みます。
+- TurboWarp Plusの機能拡張は、公開版を変えずに作品へ埋め込みます。TurboWarp公式ギャラリーの「振動」「Window Controls」「Runtime Options」は、開くときに`extensions.turbowarp.org`から読み込みます。
+- TurboWarpは、ブロックを使っている機能拡張だけを作品と一緒に読み込みます。QRコードを読む機能拡張（ZXing）は接続のブロックの内側で使われるだけなので、そのブロック「last QR text」を1つ置いてあります。使われていない機能拡張があれば、テストが止めます。
 - 向かい合わせでは、ステージをブラウザーの画面の形に広げ、QRコードを左右の中央に、上端に揃えて見せます。スマートフォンより大きい画面では、近づけたまま互いに読めるように、スマートフォンの幅とほぼ同じ大きさ（目安で約65mm）で始めます。大きさは「＋」「−」のボタンで変えられ、位置はドラッグで動かせます。ページ版にあるカメラの映像はありません。
 
 ## 抽出元

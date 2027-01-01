@@ -2,9 +2,17 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { featureFlags } from '../config/feature-flags.ts';
-import { createProject, READER_ADDRESS } from '../scripts/project.ts';
+import * as place from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/facing/place.ts';
+import * as facing from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/facing/protocol.ts';
+import {
+  createProject,
+  FACING_CODE_SIDE,
+  PHONE_BELOW,
+  PHONE_WIDTH,
+  READER_ADDRESS,
+} from '../scripts/project.ts';
 import { x } from '../scripts/sb3/blocks.ts';
-import { FACE_ADDRESS, FINENESS } from '../src/protocol.js';
+import { FACE_ADDRESS, PEERS } from '../src/protocol.js';
 import { projectLinks } from '../src/plus-links.js';
 
 interface Entry {
@@ -79,25 +87,20 @@ describe('air hockey made of blocks', () => {
 
   // The extension gives a sprite its own costume back when the exchange is over, at a moment of its choosing.
   it('has nothing to flash up behind the codes of a connection', () => {
-    const blocks = targetsOf('向かい合わせ').flatMap(({ blocks }) =>
-      Object.values(blocks).some(
-        ({ opcode }) =>
-          opcode === 'kubohiroyawebrtcqrcodepairing_showNextPairingQrPart',
-      )
-        ? [blocks]
-        : [],
-    );
-    expect(blocks).toHaveLength(1);
-    const [codes = {}] = blocks;
-    const hat = Object.values(codes).find(
-      ({ opcode, fields }) =>
-        opcode === 'event_whenbroadcastreceived' &&
-        fields['BROADCAST_OPTION']?.[0] === 'QRを見せる',
-    );
-    const first = codes[hat?.next ?? ''];
-    expect(first?.opcode).toBe('looks_switchcostumeto');
-    const menu = first?.inputs['COSTUME']?.[1];
-    expect(codes[String(menu)]?.fields['COSTUME']?.[0]).toBe('empty');
+    const codes =
+      targetsOf('向かい合わせ').find(({ name }) => name === 'QRコード')
+        ?.blocks ?? {};
+    for (const message of ['QRを見せる', '見張る']) {
+      const hat = Object.values(codes).find(
+        ({ opcode, fields }) =>
+          opcode === 'event_whenbroadcastreceived' &&
+          fields['BROADCAST_OPTION']?.[0] === message,
+      );
+      const first = codes[hat?.next ?? ''];
+      expect(first?.opcode, message).toBe('looks_switchcostumeto');
+      const menu = first?.inputs['COSTUME']?.[1];
+      expect(codes[String(menu)]?.fields['COSTUME']?.[0]).toBe('empty');
+    }
   });
 
   it('has every picture in both languages', () => {
@@ -191,12 +194,40 @@ describe('air hockey made of blocks', () => {
     expect(read('rear/index.html')).toContain('<option value="10" selected');
     // Face to face, both begin with the same and find out by themselves how fine the codes may be.
     expect(read('face/index.html')).toContain('<option value="0" selected');
-    expect(FINENESS[0]).toMatchObject({ version: 10, level: 'M' });
+    expect(facing.FINENESS[0]).toMatchObject({ version: 10, level: 'M' });
     expect(
       read(
         'node_modules/@kubohiroya/turbowarp-webrtc-qrcode-pairing/README.md',
       ),
     ).toContain('offerMaxVersion: 10, answerMaxVersion: 10');
+  });
+
+  // Node.js builds the project, and does not run TypeScript from a package.
+  it('has the same numbers as the extension', () => {
+    expect({ PEERS, FACING_CODE_SIDE, PHONE_BELOW, PHONE_WIDTH }).toEqual({
+      PEERS: facing.PEERS,
+      FACING_CODE_SIDE: facing.FACING_CODE_SIDE,
+      PHONE_BELOW: place.PHONE_BELOW,
+      PHONE_WIDTH: place.PHONE_WIDTH,
+    });
+  });
+
+  // While they face each other, the picture is named after what the extension tells.
+  it('has a picture for every state of two devices facing each other', () => {
+    const costumes = targetsOf('向かい合わせ')
+      .find(({ name }) => name === 'ようす')
+      ?.costumes.map(({ name }) => name);
+    for (const state of [
+      'searching',
+      'lost',
+      'seen',
+      'facing',
+      'ready',
+      'exchanging',
+      'connecting',
+      'connected',
+    ])
+      expect(costumes).toContain(`ja-${state}`);
   });
 
   it('uses a block of every extension, as others are not loaded', () => {
@@ -216,7 +247,6 @@ describe('air hockey made of blocks', () => {
       'turbowarp-webrtc',
       'turbowarp-camera-source',
       'turbowarp-zxing',
-      'turbowarp-qr-display',
       'turbowarp-webrtc-qrcode-pairing',
     ]) {
       const manifest = JSON.parse(
@@ -314,10 +344,6 @@ describe('air hockey made of blocks', () => {
 
   // The digests of the catalog of TurboWarp Plus, which its editor trusts without asking.
   it.each([
-    [
-      'turbowarp-qr-display/dist/qr-display.js',
-      '4ac903c9c2c6fd8821f5684f08bb6cabb66e41131c3f0ab9351d085e99fe2eb7',
-    ],
     [
       'turbowarp-zxing/dist/zxing.js',
       '315e0fa588ebb109f2e061a03c2818d8d98355ab6bc1f869bd6799eede1d9496',
