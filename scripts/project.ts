@@ -67,6 +67,7 @@ import {
   FINENESS,
   GAME,
   GIVE_UP_MS,
+  KEEP_MS,
   MARKS_EACH,
   LOST_MS,
   PAGE_FACE_ADDRESS,
@@ -1421,6 +1422,12 @@ function watchScripts(): Script[] {
             x`読めた状態 = 4`,
             [given(x`用意 = 1`, ...begin)],
             [
+              given(
+                // A short blur changes nothing about how fine the codes of the same device may be.
+                x`not (読めた番号 = 相手の番号) or ${timer} - 見えた時刻 > ${KEEP_MS / 1000}`,
+                set('相手の細かさ', 0),
+                set('通じた細かさ', 0),
+              ),
               seen.call(),
               set('相手の番号', x`読めた番号`),
               either(
@@ -1540,8 +1547,6 @@ function watchScripts(): Script[] {
           given(
             x`見える = 1 and ${timer} - 見えた時刻 > ${GONE} and not ${isPaired}`,
             set('見える', 0),
-            set('相手の細かさ', 0),
-            set('通じた細かさ', 0),
             set('見られている', 0),
             set('用意', 0),
             set('次の合図', 0),

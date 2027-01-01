@@ -18,6 +18,7 @@ import {
   FINE_STALL_MS,
   FINENESS,
   GIVE_UP_MS,
+  KEEP_MS,
   LOST_MS,
   MARKS_EACH,
   PEERS,
@@ -109,6 +110,8 @@ export class FaceHandshake {
   /** The finest code of the other device that was read, and the finest own one that it has read. */
   private finest = 0;
   private theirFinest = 0;
+  /** The device that these two are about. */
+  private known = '';
   /** Counts the codes shown while aligning. Every other one finds out how fine they may be. */
   private probes = 0;
   private seenAt = 0;
@@ -236,6 +239,9 @@ export class FaceHandshake {
       if (status.to && !mine) return;
       if (!this.peer) {
         this.peer = status.from;
+        if (this.known !== this.peer || this.now() - this.seenAt > KEEP_MS)
+          this.finest = this.theirFinest = 0;
+        this.known = this.peer;
         this.collect();
       }
     }
@@ -343,7 +349,6 @@ export class FaceHandshake {
   private forget(): void {
     this.sees = this.isSeen = this.ready = false;
     this.peer = '';
-    this.finest = this.theirFinest = 0;
     this.collectors = undefined;
     this.options.onChange();
     this.display();
