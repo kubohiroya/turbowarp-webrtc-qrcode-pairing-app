@@ -13,7 +13,7 @@ importers:
         version: 0.3.0
       '@kubohiroya/turbowarp-webrtc-qrcode-pairing':
         specifier: 0.10.0
-        version: 0.10.0(@kubohiroya/turbowarp-camera-source@0.27.0)(@kubohiroya/turbowarp-webrtc@0.9.4)(@kubohiroya/turbowarp-zxing@0.12.2(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6))
+        version: 0.10.0(@kubohiroya/turbowarp-camera-source@0.27.0)(@kubohiroya/turbowarp-webrtc@0.9.4)(@kubohiroya/turbowarp-zxing@0.12.3(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6))
       zxing-wasm:
         specifier: 3.1.8
         version: 3.1.8(@types/emscripten@1.41.6)
@@ -34,8 +34,8 @@ importers:
         specifier: 0.9.4
         version: 0.9.4
       '@kubohiroya/turbowarp-zxing':
-        specifier: 0.12.2
-        version: 0.12.2(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6)
+        specifier: 0.12.3
+        version: 0.12.3(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6)
       '@types/node':
         specifier: 24.19.4
         version: 24.19.4
@@ -199,11 +199,11 @@ packages:
     resolution: {integrity: sha512-NIUerdMlERikCfNTKJdN9UzRse51zeNAFBU+eYZJ/bIF2yzXexKdZ/J18aVndG6B7hxCie9fsquIKbT0cTN8Ng==}
     engines: {node: '>=24'}
 
-  '@kubohiroya/turbowarp-zxing@0.12.2':
-    resolution: {integrity: sha512-DoPf3b8Q+HwqOV0l79w0feLLsT3LE5T7u86MPhN76zuYn3K5mewpWc38VM6Grh9Mpbe/p4deqVRe9dXkCa/y2w==}
+  '@kubohiroya/turbowarp-zxing@0.12.3':
+    resolution: {integrity: sha512-8r/9HKFqxAPnEhfsE2jjH7mpOsPHexrLWHghAqVsLg6E0VhPYrufxptb7ew/BnrI5vqSJ77UIWCjOC1gFdU7jA==}
     engines: {node: '>=24'}
     peerDependencies:
-      '@kubohiroya/turbowarp-camera-source': ^0.26.2
+      '@kubohiroya/turbowarp-camera-source': ^0.26.2 || ^0.27.0
     peerDependenciesMeta:
       '@kubohiroya/turbowarp-camera-source':
         optional: true
@@ -1428,17 +1428,17 @@ snapshots:
       '@kubohiroya/turbowarp-extension-loader': 0.19.2
       '@turbowarp/jszip': 3.12.0
 
-  '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.10.0(@kubohiroya/turbowarp-camera-source@0.27.0)(@kubohiroya/turbowarp-webrtc@0.9.4)(@kubohiroya/turbowarp-zxing@0.12.2(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6))':
+  '@kubohiroya/turbowarp-webrtc-qrcode-pairing@0.10.0(@kubohiroya/turbowarp-camera-source@0.27.0)(@kubohiroya/turbowarp-webrtc@0.9.4)(@kubohiroya/turbowarp-zxing@0.12.3(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6))':
     dependencies:
       '@kubohiroya/qrcode-structured-append': 0.3.0
     optionalDependencies:
       '@kubohiroya/turbowarp-camera-source': 0.27.0
       '@kubohiroya/turbowarp-webrtc': 0.9.4
-      '@kubohiroya/turbowarp-zxing': 0.12.2(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6)
+      '@kubohiroya/turbowarp-zxing': 0.12.3(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6)
 
   '@kubohiroya/turbowarp-webrtc@0.9.4': {}
 
-  '@kubohiroya/turbowarp-zxing@0.12.2(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6)':
+  '@kubohiroya/turbowarp-zxing@0.12.3(@kubohiroya/turbowarp-camera-source@0.27.0)(@types/emscripten@1.41.6)':
     dependencies:
       zxing-wasm: 3.1.9(@types/emscripten@1.41.6)
     optionalDependencies:
