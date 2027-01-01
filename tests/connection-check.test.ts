@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createStructuredAppend } from '@kubohiroya/qrcode-structured-append';
-import { MessageCollector, type CodeRead } from '../src/collect.js';
+import {
+  MessageCollector,
+  type CodeRead,
+} from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/facing/collect.ts';
 import { vibrate } from '../src/feedback.js';
 import { parseReaderLink, readerLink } from '../src/link.js';
 import {

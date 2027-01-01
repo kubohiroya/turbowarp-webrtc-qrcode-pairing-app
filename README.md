@@ -49,7 +49,7 @@ pnpm dev
 
 - `index.html`: the top page with the two modes. `rear/`, `face/`: the two ways to connect, as web pages. `plus/a/`, `plus/face/`: where the QR codes of the TurboWarp Plus projects lead, which only open the project. Projects already handed out contain these addresses, so they do not change.
 - `src/hockey.ts`: the rules and the motion. `src/hockey-view.ts`: drawing, input and sound. `src/together.ts`: the link to the connection.
-- `src/peer.ts`, `src/handshake.ts`, `src/collect.ts` and others: connecting and reading the codes.
+- `src/peer.ts`, `src/scanner.ts`, `src/face.ts` and others: connecting and reading the codes. How two devices facing each other connect is in `src/facing/` of the extension [turbowarp-webrtc-qrcode-pairing](https://github.com/kubohiroya/turbowarp-webrtc-qrcode-pairing), used by the page and the project alike.
 - `src/messages-ja.ts`, `src/messages-en.ts`: the texts. The language of the browser decides.
 - `dist`: the build, which is published to GitHub Pages from `main`.
 
@@ -62,7 +62,8 @@ The same game as SB3 projects made of Scratch blocks. The [top page](https://kub
 - `air-hockey.sb3` and `air-hockey-reader.sb3` begin with the rear cameras, `air-hockey-face.sb3` with the front cameras, face to face. They differ only in the variable `最初の画面` (first screen).
 - `scripts/project.ts` is the source of the blocks. `scripts/sb3/` holds the way blocks are written, the pictures, the sounds and the texts. `pnpm build:sb3` makes the projects in `public/downloads/`; nothing generated is tracked.
 - Sizes and speeds come from `src/hockey.ts`. The motion itself is written again in blocks, so a change has to be made in both.
-- The TurboWarp Plus extensions are embedded as published. Vibration, Temporary Variables, Window Controls, Runtime Options and Text, from the official TurboWarp gallery, are loaded from `extensions.turbowarp.org` when a project opens.
+- The TurboWarp Plus extensions are embedded as published. Vibration, Window Controls and Runtime Options, from the official TurboWarp gallery, are loaded from `extensions.turbowarp.org` when a project opens.
+- TurboWarp loads only the extensions of which a project uses a block. ZXing, which reads the codes, is used only from inside the pairing blocks, so one block of it, `last QR text`, is placed in the project. A test fails if an extension is left without a block.
 - Face to face, the stage takes the shape of the browser window, and the code is centred at the top. On a screen larger than a phone it begins about as wide as a phone (an estimate of 65 mm), so that the two can stay close enough to read each other. The + and − buttons change its size, and dragging moves it. There is no camera picture, unlike on the page.
 
 ## Origin

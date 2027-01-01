@@ -19,7 +19,6 @@ const EXTENSIONS = [
   ['kubohiroyawebrtc', 'turbowarp-webrtc', 'turbowarp-webrtc.js'],
   ['kubohiroyacamerasource', 'turbowarp-camera-source', 'camera-source.js'],
   ['kubohiroyazxing', 'turbowarp-zxing', 'zxing.js'],
-  ['kubohiroyaqrdisplay', 'turbowarp-qr-display', 'qr-display.js'],
   [
     'kubohiroyawebrtcqrcodepairing',
     'turbowarp-webrtc-qrcode-pairing',
@@ -29,13 +28,11 @@ const EXTENSIONS = [
 
 /** From the gallery of TurboWarp, which TurboWarp loads from there. They are not copied into the project. */
 const GALLERY = {
-  lmsTempVars2: 'https://extensions.turbowarp.org/Lily/TempVariables2.js',
   pwldevvibration: 'https://extensions.turbowarp.org/PwLDev/vibration.js',
   cubesterWindowControls:
     'https://extensions.turbowarp.org/CubesterYT/WindowControls.js',
   runtimeoptions: 'https://extensions.turbowarp.org/runtime-options.js',
   navigatorinfo: 'https://extensions.turbowarp.org/navigator.js',
-  strings: 'https://extensions.turbowarp.org/text.js',
 } as const;
 
 const json = (value: unknown): string => JSON.stringify(value, null, 2) + '\n';

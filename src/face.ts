@@ -8,10 +8,10 @@ import {
   type Square,
   PHONE_BELOW,
   PHONE_WIDTH,
-} from './code-place.js';
+} from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/facing/place.ts';
 import { Chime, connectedNotes, readingNotes } from './chime.js';
 import { drawProgress, flash, vibrate, vibrateSight } from './feedback.js';
-import { FaceHandshake } from './handshake.js';
+import { FaceHandshake } from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/facing/handshake.ts';
 import type { CheckPeer } from './peer.js';
 import { formatRecord, type CheckRecord } from './record.js';
 import { faceScene } from './scene.js';
@@ -22,6 +22,7 @@ import {
   type SeenCode,
 } from './scanner.js';
 import { countCandidates } from './signal.js';
+import { FACE_ADDRESS, PAGE_FACE_ADDRESS } from './protocol.js';
 import { Sight } from './sight.js';
 import { Together } from './together.js';
 import { labelTurnButton } from './turn-button.js';
@@ -427,6 +428,7 @@ async function start(): Promise<void> {
   handshake = new FaceHandshake({
     onSight: () => sight.seen(),
     page: page(),
+    otherPages: [PAGE_FACE_ADDRESS, FACE_ADDRESS],
     maxVersion: mine.maxVersion,
     createOffer: () => link().createOffer(),
     acceptOffer: (payload) => link().acceptOffer(payload),

@@ -1,6 +1,6 @@
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader';
 import wasmUrl from 'zxing-wasm/reader/zxing_reader.wasm?url';
-import type { CodeRead } from './collect.js';
+import type { CodeRead } from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/facing/collect.ts';
 
 prepareZXingModule({ overrides: { locateFile: () => wasmUrl } });
 

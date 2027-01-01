@@ -6,7 +6,7 @@ import type {
   PairingMessage,
   QrMessageKind,
 } from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/qr/message.ts';
-import { MessageCollector } from './collect.js';
+import { MessageCollector } from '@kubohiroya/turbowarp-webrtc-qrcode-pairing/src/facing/collect.ts';
 import { drawProgress, flash, vibrate } from './feedback.js';
 import { parseReaderLink, readerLink } from './link.js';
 import type { CheckPeer } from './peer.js';
