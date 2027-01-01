@@ -497,6 +497,8 @@ function stageScripts(): Script[] {
       note: '見る人のことばに合わせて、日本語か英語の絵を選びます。',
       blocks: [
         whenFlag,
+        // While a camera is in use, Safari may play sounds although the device is set to silent.
+        anyCamera('followSilentSwitch'),
         set(
           '自分の番号',
           block('operator_random', { FROM: 100000, TO: 999999 }),

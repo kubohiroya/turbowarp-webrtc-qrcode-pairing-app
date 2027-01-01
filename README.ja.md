@@ -10,7 +10,7 @@
 
 ## 遊び方
 
-1. 2台で[トップページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)を開き、4つの入り口（2つのつなぎ方×ウェブページ版・TurboWarp Plus版）から1つを選びます。2台とも、同じ入り口のものを使います。
+1. 2台で[トップページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)を開き、2つのモード（つなぎ方）から1つを選んで、「JS版で実行」（ウェブページ）か「SB3版で実行」（TurboWarp Plusの作品）を押します。2台とも、同じモードの同じ版を使います。
    - **[背面カメラ併用モード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/rear/)**：スマートフォンやタブレットを手に持って使うとき。1台がQRコードを見せ、もう1台が撮影し、役割を入れ替えてもう一度行います。
    - **[前面カメラ向かい合わせモード](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/face/)**：ノートPCや、立てたタブレットを机に置いて使うとき。画面どうしを向かい合わせると、自動で進みます。
 2. つながったら、2台の上の辺どうしを合わせて置き、どちらかで「はじめる」を押します。
@@ -47,7 +47,7 @@ pnpm check
 pnpm dev
 ```
 
-- `index.html`：4つの入り口を並べたトップページ。`rear/`、`face/`：ウェブページ版の2つのつなぎ方。`plus/a/`、`plus/face/`：TurboWarp Plus版の作品が表示するQRコードの飛び先で、作品を開くだけのもの。配布済みの作品にも入っているので、アドレスを変えません。
+- `index.html`：2つのモードを並べたトップページ。`rear/`、`face/`：ウェブページ版の2つのつなぎ方。`plus/a/`、`plus/face/`：TurboWarp Plus版の作品が表示するQRコードの飛び先で、作品を開くだけのもの。配布済みの作品にも入っているので、アドレスを変えません。
 - `src/hockey.ts`：エアホッケーの計算。`src/hockey-view.ts`：描画・操作・音。`src/together.ts`：接続とのつなぎ。
 - `src/peer.ts`、`src/handshake.ts`、`src/collect.ts`など：接続とQRコードの読み取り。
 - `src/messages-ja.ts`、`src/messages-en.ts`：日本語と英語の文言。ブラウザーの言語で切り替わります。
@@ -57,7 +57,7 @@ pnpm dev
 
 ## TurboWarp Plus版
 
-同じ遊びを、Scratchと同じブロックで組んだSB3作品です。[トップページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)から、遊ぶ、TurboWarp Plus Editorでブロックを見る、ダウンロードする、のどれかを選べます。
+同じ遊びを、Scratchと同じブロックで組んだSB3作品です。[トップページ](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/)から、実行のほか、⚙️のメニューでTurboWarp Plus Editorでの編集とダウンロードを選べます。
 
 - `air-hockey.sb3`と`air-hockey-reader.sb3`は背面カメラ、`air-hockey-face.sb3`は前面カメラの向かい合わせで始まります。違いは変数「最初の画面」だけです。
 - `scripts/project.ts`がブロックの正本です。`scripts/sb3/`に、ブロックの書き方、絵、音、文言があります。`pnpm build:sb3`が`public/downloads/`に作品を作ります（どちらの生成物もGitには入れません）。

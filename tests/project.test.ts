@@ -237,6 +237,17 @@ describe('air hockey made of blocks', () => {
     );
   });
 
+  it('follows the silent mode of the device before anything can be heard', () => {
+    const blocks = targetsOf('1')[0]?.blocks ?? {};
+    const quiet = Object.values(blocks).filter(
+      ({ opcode }) => opcode === 'kubohiroyacamerasource_followSilentSwitch',
+    );
+    expect(quiet).toHaveLength(1);
+    expect(blocks[quiet[0]?.parent ?? '']?.opcode).toBe(
+      'event_whenflagclicked',
+    );
+  });
+
   it('is opened by the addresses in its QR codes', () => {
     const root =
       'https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/';

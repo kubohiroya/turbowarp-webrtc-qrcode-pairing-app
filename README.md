@@ -10,7 +10,7 @@ Air hockey on two devices. They read each other's QR codes, connect directly, an
 
 ## How to play
 
-1. Open the [top page](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/) on both devices and choose one of the four ways in: two ways to connect, each as a web page or as a TurboWarp Plus project. Both devices have to use the same one.
+1. Open the [top page](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/) on both devices and choose one of the two modes (ways to connect), then "Run as JS" (a web page) or "Run as SB3" (a TurboWarp Plus project). Both devices have to use the same version of the same mode.
    - **[Rear cameras](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/rear/)**: for phones and tablets in the hand. One device shows its QR codes and the other films them, and then they change roles.
    - **[Front cameras, face to face](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/face/)**: for laptops, or tablets on a stand. Put the screens opposite each other, and the rest is automatic.
 2. Once connected, put the upper edges of the two devices together and press Start on either of them.
@@ -47,7 +47,7 @@ pnpm check
 pnpm dev
 ```
 
-- `index.html`: the top page with the four ways in. `rear/`, `face/`: the two ways to connect, as web pages. `plus/a/`, `plus/face/`: where the QR codes of the TurboWarp Plus projects lead, which only open the project. Projects already handed out contain these addresses, so they do not change.
+- `index.html`: the top page with the two modes. `rear/`, `face/`: the two ways to connect, as web pages. `plus/a/`, `plus/face/`: where the QR codes of the TurboWarp Plus projects lead, which only open the project. Projects already handed out contain these addresses, so they do not change.
 - `src/hockey.ts`: the rules and the motion. `src/hockey-view.ts`: drawing, input and sound. `src/together.ts`: the link to the connection.
 - `src/peer.ts`, `src/handshake.ts`, `src/collect.ts` and others: connecting and reading the codes.
 - `src/messages-ja.ts`, `src/messages-en.ts`: the texts. The language of the browser decides.
@@ -57,7 +57,7 @@ The camera needs HTTPS anywhere but on `localhost`.
 
 ## TurboWarp Plus version
 
-The same game as SB3 projects made of Scratch blocks. The [top page](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/) lets you play, see the blocks in TurboWarp Plus Editor, or download.
+The same game as SB3 projects made of Scratch blocks. The [top page](https://kubohiroya.github.io/turbowarp-webrtc-qrcode-pairing-app/) lets you play it, edit it in TurboWarp Plus Editor, or download it.
 
 - `air-hockey.sb3` and `air-hockey-reader.sb3` begin with the rear cameras, `air-hockey-face.sb3` with the front cameras, face to face. They differ only in the variable `最初の画面` (first screen).
 - `scripts/project.ts` is the source of the blocks. `scripts/sb3/` holds the way blocks are written, the pictures, the sounds and the texts. `pnpm build:sb3` makes the projects in `public/downloads/`; nothing generated is tracked.
