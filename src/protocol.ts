@@ -82,6 +82,11 @@ export const FINENESS = [
   { version: 16, level: 'L', length: 430 },
   { version: 20, level: 'L', length: 645 },
 ] as const;
+/**
+ * What was found out about that is kept while the same device is out of sight for no longer than this: a blurred
+ * picture changes nothing about it. If the devices were moved apart meanwhile, the codes become coarser by themselves.
+ */
+export const KEEP_MS = 6000;
 export const FILLING = 'x';
 /** Each of these codes, and the usual one between them, stays this long. */
 export const PROBE_MS = 200;

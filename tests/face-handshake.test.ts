@@ -506,6 +506,39 @@ describe('two devices facing each other', () => {
     },
   );
 
+  it.each([
+    [2000, true],
+    [7000, false],
+  ])(
+    'remember how fine the codes may be while out of sight for %i ms: %s',
+    async (gap, isKept) => {
+      const { time, sets, a, b } = automatic();
+      await through(a, b, time, 1000, () => modulesOf(40));
+      await through(a, b, time, gap, () => 0);
+      expect([a.handshake.peer, b.handshake.peer]).toEqual(['', '']);
+      // From now on nothing finer can show what is possible.
+      while (!sets.length && time.now < 20_000)
+        await through(a, b, time, 100, () => modulesOf(10));
+      expect(Math.max(...sets[0]!) > 16).toBe(isKept);
+      await through(a, b, time, 15_000, () => modulesOf(10));
+      expect(b.handshake.phase).toBe('connecting');
+    },
+  );
+
+  it('begin anew with another device', async () => {
+    const { time, sets, a, b } = automatic();
+    await through(a, b, time, 1000, () => modulesOf(40));
+    await through(a, b, time, 2000, () => 0);
+    const c = new Device('333333', () => time.now, 'aZ'.repeat(550), {
+      onCodes: ({ symbols }) =>
+        void sets.push(symbols.map(({ version }) => version)),
+      maxVersion: 0,
+    });
+    while (!sets.length && time.now < 20_000)
+      await through(c, b, time, 100, () => modulesOf(10));
+    expect(Math.max(...sets[0]!)).toBeLessThanOrEqual(10);
+  });
+
   it('go back to coarse codes when the fine ones can no longer be read', async () => {
     const { time, sets, a, b } = automatic();
     await through(a, b, time, 20_000, () => modulesOf(sets.length ? 10 : 40));
