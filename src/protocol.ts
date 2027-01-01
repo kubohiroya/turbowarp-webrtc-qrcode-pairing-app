@@ -61,6 +61,12 @@ export const FINE_STALL_MS = 1000;
  * this is no shorter than a connection may take.
  */
 export const GIVE_UP_MS = 30_000;
+/**
+ * A device that has started, and sees that the other one has not, calls it for this long: it shows that it has
+ * started in place of its codes. The other one wanted to start as well, but may have lost sight at that moment.
+ * It starts when it reads that, unless the first one has already read something, which is about an earlier start.
+ */
+export const CALL_MS = 6000;
 /** A device out of sight for this long may have begun anew, under another number. */
 export const LOST_MS = 6000;
 

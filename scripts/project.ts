@@ -62,6 +62,7 @@ import {
   FACE_ADDRESS,
   FACING,
   FILLING,
+  CALL_MS,
   FINE_STALL_MS,
   FINENESS,
   GAME,
@@ -162,6 +163,9 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   見えた時刻: 0,
   両方の時刻: 0,
   次の合図: 0,
+  // When this device started, and whether the other one is called, as it has not.
+  始めた時刻: 0,
+  呼ぶ: 0,
   見せている: '',
   読めた番号: 0,
   読めた宛先: 0,
@@ -186,6 +190,7 @@ const VARIABLES: Readonly<Record<string, string | number>> = {
   見せる番号: 0,
   見せた番号: 0,
   見せ直す: 0,
+  印の番: 0,
   分け直す: 0,
   替える時刻: 0,
   // How the codes stand on the stage.
@@ -815,24 +820,35 @@ const chooseCode = define(
   [],
   [
     set('見せる番号', 0),
-    given(
-      // An answer shows that the whole offer was read. Its first code tells that it is one.
-      x`not (役 = 1 and ${pairing('pairingReceivedParts')} > 0 and not ${contains(missing, ',1,')})`,
-      set('見せ直す', 0),
-      given(x`${timer} - 印の時刻 > ${STALL_MS / 1000}`, set('見せ直す', 1)),
-      set('番号', x`見せた番号`),
-      repeat(
-        pairing('pairingQrPartCount'),
+    either(
+      // While both show codes, neither can tell which it has read. Without news for long, every other turn does.
+      x`見せ直す = 1 and 印の番 = 1 and ${pairing('pairingReceivedParts')} > 0`,
+      [set('印の番', 0)],
+      [
+        set('見せ直す', 0),
         given(
-          x`見せる番号 = 0`,
-          set('番号', x`番号 % ${pairing('pairingQrPartCount')} + 1`),
+          // An answer shows that the whole offer was read. Its first code tells that it is one.
+          x`呼ぶ = 0 and not (役 = 1 and ${pairing('pairingReceivedParts')} > 0 and not ${contains(missing, ',1,')})`,
           given(
-            x`見せ直す = 1 or not (${isReadThere(x`番号`)})`,
-            set('見せる番号', x`番号`),
-            set('見せた番号', x`番号`),
+            x`${timer} - 印の時刻 > ${STALL_MS / 1000}`,
+            set('見せ直す', 1),
+          ),
+          set('番号', x`見せた番号`),
+          repeat(
+            pairing('pairingQrPartCount'),
+            given(
+              x`見せる番号 = 0`,
+              set('番号', x`番号 % ${pairing('pairingQrPartCount')} + 1`),
+              given(
+                x`見せ直す = 1 or not (${isReadThere(x`番号`)})`,
+                set('見せる番号', x`番号`),
+                set('見せた番号', x`番号`),
+                set('印の番', 1),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     ),
   ],
   true,
@@ -914,6 +930,7 @@ const codeScripts: Script[] = [
       set('見せた番号', 0),
       set('印の時刻', timer),
       set('見せる番号', 0),
+      set('見せ直す', 0),
       set('分け直す', 0),
       given(isScreen('つなぐ'), useFineness('')),
       until(
@@ -941,7 +958,7 @@ const codeScripts: Script[] = [
             chooseCode.call(),
             either(
               x`見せる番号 = 0`,
-              [hide, wait(0.05)],
+              [hide, wait(x`0.05 + 見せ直す * ${TURN_MS / 1000 - 0.05}`)],
               [
                 pairing('showPairingQrPart', {
                   ...session,
@@ -950,7 +967,7 @@ const codeScripts: Script[] = [
                 ...showCode,
                 set('替える時刻', x`${timer} + ${TURN_MS / 1000}`),
                 waitUntil(
-                  x`${timer} > 替える時刻 or 見せ直す = 0 and ${isReadThere(x`見せる番号`)}`,
+                  x`${timer} > 替える時刻 or 呼ぶ = 1 or 見せ直す = 0 and ${isReadThere(x`見せる番号`)}`,
                 ),
               ],
             ),
@@ -969,7 +986,7 @@ const codeScripts: Script[] = [
   },
   {
     blocks: chooseCode.script,
-    note: '相手がまだ読んでいない番号を、順に選びます。3秒たっても新しく読んだと伝わらなければ、すべて見せ直します。',
+    note: '相手がまだ読んでいない番号を、順に選びます。3秒たっても新しく読んだと伝わらなければ、すべて見せ直します。その間は、どれを読んだかも1つおきに見せます。',
   },
   ...codePlace.scripts,
 ];
@@ -1388,6 +1405,11 @@ function watchScripts(): Script[] {
     ],
     true,
   );
+  const begin = [
+    set('始めた時刻', timer),
+    set('呼ぶ', 0),
+    ...openScreen('つなぐ'),
+  ];
   const answerTo = define(
     '相手のようすに合わせる',
     [],
@@ -1397,7 +1419,7 @@ function watchScripts(): Script[] {
         [
           either(
             x`読めた状態 = 4`,
-            [given(x`用意 = 1`, ...openScreen('つなぐ'))],
+            [given(x`用意 = 1`, ...begin)],
             [
               seen.call(),
               set('相手の番号', x`読めた番号`),
@@ -1422,8 +1444,9 @@ function watchScripts(): Script[] {
                     set('用意', 1),
                   ),
                   given(
-                    x`読めた状態 = 2 or 読めた状態 = 3 and 用意 = 1`,
-                    ...openScreen('つなぐ'),
+                    // Without anything read yet, the other device has only just started, because this one wanted to.
+                    x`読めた状態 = 2 or 読めた状態 = 3 and (用意 = 1 or 読めた印 = '')`,
+                    ...begin,
                   ),
                 ],
                 [set('見られている', 0), set('用意', 0)],
@@ -1436,10 +1459,24 @@ function watchScripts(): Script[] {
             x`読めた状態 = 4 or 読めた番号 = 相手の番号`,
             [
               seen.call(),
-              given(
-                // The other device has gone back to looking for this one.
+              either(
                 x`読めた状態 < 2`,
-                ...openScreen('合わせる'),
+                [
+                  either(
+                    x`${timer} - 始めた時刻 < ${CALL_MS / 1000} and ${pairing('pairingReceivedParts')} = 0 and 相手が読んだ印 = ''`,
+                    // It wanted to start as well, but has not yet.
+                    [set('呼ぶ', 1), set('印の時刻', timer)],
+                    // It has gone back to looking for this one.
+                    openScreen('合わせる'),
+                  ),
+                ],
+                [
+                  given(
+                    x`呼ぶ = 1 and 読めた状態 > 2`,
+                    set('呼ぶ', 0),
+                    set('印の時刻', timer),
+                  ),
+                ],
               ),
               given(
                 x`読めた状態 = 3 and 読めた宛先 = 自分の番号 and not ${identical(x`読めた印`, x`相手が読んだ印`)}`,
@@ -1547,7 +1584,7 @@ function watchScripts(): Script[] {
     },
     {
       blocks: answerTo.script,
-      note: '互いに1秒読めていたら、つなぎ始めます。読めた瞬間にだけ調べるので、ちらっと見えただけでは始まりません。',
+      note: '互いに1秒読めていたら、つなぎ始めます。読めた瞬間にだけ調べるので、ちらっと見えただけでは始まりません。始めた直後に相手がまだ始めていなければ、6秒までは「3:始めた」を見せて呼びます。',
     },
     {
       blocks: spread.script,

@@ -278,6 +278,67 @@ describe('two devices facing each other', () => {
     expect(b.handshake.phase).toBe('connecting');
   });
 
+  it.each([0, 1])(
+    'start together although device %i blinks at that moment',
+    async (index) => {
+      const { time, a, b } = pair();
+      const [late, first] = index ? [b, a] : [a, b];
+      const blink = (): [boolean, boolean] => [index === 1, index === 0];
+      await run(a, b, time, 800);
+      late.handshake.request();
+      expect(late.handshake.ready).toBe(true);
+      // The late one forgets that it was ready, and says so while the first one looks on.
+      await run(a, b, time, 2000, blink);
+      expect(first.handshake.phase).toBe('exchanging');
+      expect([late.handshake.phase, late.handshake.ready]).toEqual([
+        'aligning',
+        false,
+      ]);
+      await run(a, b, time, 300);
+      expect(late.handshake.phase).toBe('exchanging');
+      await run(a, b, time, 8000);
+      expect(b.handshake.phase).toBe('connecting');
+      expect([a.handshake.lost, b.handshake.lost, b.offers]).toEqual([
+        false,
+        false,
+        1,
+      ]);
+    },
+  );
+
+  it('do not call a device for ever that does not start', async () => {
+    const { time, a, b } = pair();
+    await run(a, b, time, 800);
+    b.handshake.request();
+    await run(a, b, time, 9000, () => [true, false]);
+    expect([a.handshake.phase, a.handshake.lost]).toEqual(['aligning', true]);
+  });
+
+  it.each([1, 4])(
+    'do not take each other for gone while their pictures are blurred most of the time, %i',
+    async (seed) => {
+      const { time, a, b } = pair();
+      const sharp = (step: number, eye: number): boolean => {
+        const value =
+          Math.sin(
+            (Math.floor(step / 2.5) * 2 + eye) * 12.9898 + seed * 78.233,
+          ) * 43758.5453;
+        return value - Math.floor(value) > 0.6;
+      };
+      let losses = 0;
+      for (
+        let step = 0;
+        step < 600 && b.handshake.phase !== 'connecting';
+        step += 1
+      ) {
+        await run(a, b, time, 100, () => [sharp(step, 0), sharp(step, 1)]);
+        losses += Number(a.handshake.lost || b.handshake.lost);
+      }
+      expect(losses).toBe(0);
+      expect(b.handshake.phase).toBe('connecting');
+    },
+  );
+
   it('go on with what was read after being out of sight for a while', async () => {
     const { time, a, b } = pair();
     while (!a.events.some((event) => event.startsWith('took')))
@@ -343,6 +404,26 @@ describe('two devices facing each other', () => {
     // The answer has begun, so nothing of the offer comes again.
     await run(a, b, time, 5000);
     expect(shown).toHaveLength(count);
+  });
+
+  it('tell which codes were read although both still show theirs', async () => {
+    const { time, a, b } = pair();
+    const index = ({ screen }: Device) => screen!.read.sequenceIndex;
+    while (time.now < 20_000 && !a.events.some((e) => e.startsWith('took')))
+      await run(a, b, time, 100);
+    // Of the answer only the third code is read, so B cannot know yet that it is the answer.
+    while (time.now < 30_000 && index(a) !== 2)
+      await run(a, b, time, 100, () => [true, false]);
+    await run(a, b, time, 100);
+    expect(b.events.at(-1)).toMatch(/^1\//u);
+    await run(a, b, time, 5000, () => [true, index(a) < 0]);
+    const shown = new Set<number>();
+    for (let step = 0; step < 30; step += 1) {
+      await run(a, b, time, 100, () => [true, index(a) < 0]);
+      shown.add(index(a));
+    }
+    expect(shown.size).toBeGreaterThan(2);
+    expect(shown).not.toContain(2);
   });
 
   it('go through what is missing when the news of it does not get back', async () => {
